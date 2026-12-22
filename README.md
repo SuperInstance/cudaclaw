@@ -87,3 +87,41 @@ See [ARCHITECTURE.md](https://github.com/SuperInstance/SuperInstance/blob/main/A
 ## License
 
 MIT
+
+## Python: text matching for agents
+
+The `cudaclaw` Python package answers one question for an agent loop: *which of the things I know how to do does this
+request mean?* It has no dependencies, needs no GPU (it does not use one), and gives the same answer on every machine.
+
+```bash
+pip install git+https://github.com/SuperInstance/cudaclaw
+```
+
+```python
+from cudaclaw import CudaClaw
+
+known = ["bring the intro lights in later", "bring the intro lights in earlier", "hold the haze"]
+claw = CudaClaw()
+claw.match("could you bring intro lights in later", known)   # Match(candidate='bring the intro lights in later', ...)
+claw.match("make it more purple", known)                      # None: nothing is close
+claw.match("bring the intro lights in", known)                # None: two are, and it will not guess
+```
+
+| Call | Returns |
+|---|---|
+| `match(query, candidates, threshold=0.6, margin=0.1)` | the one clear match, or `None` |
+| `batch_similarity(query, candidates)` | all of them, ranked |
+| `similarity(a, b)` | 0 to 1; about 0.5 is nothing in common |
+| `generate_embedding(text, dim=128)` | the vector itself |
+
+It compares spelling, not meaning: use a language model where paraphrases matter. From a shell:
+
+```bash
+cudaclaw match "bring intro lights in later" --candidates examples/known_requests.txt --json   # exits with 5 if unclear
+```
+
+`python examples/agent_router.py` is a complete small agent loop.
+[superinstance-pchi-plugins](https://github.com/SuperInstance/superinstance-pchi-plugins) uses it to turn requests into
+cue proposals for a live show.
+
+Nothing is sent anywhere unless you set `CUDACLAW_PLATO_URL` or pass `plato_url`.
