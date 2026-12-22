@@ -257,11 +257,10 @@ impl GeometricTwinMap {
             node.inherit_constraint(constraint_id.clone());
         }
         for binding in &mut self.bindings {
-            if binding.cell_row == row && binding.cell_col == col {
-                if !binding.inherited_constraint_ids.contains(&constraint_id) {
+            if binding.cell_row == row && binding.cell_col == col
+                && !binding.inherited_constraint_ids.contains(&constraint_id) {
                     binding.inherited_constraint_ids.push(constraint_id.clone());
                 }
-            }
         }
     }
 

@@ -45,8 +45,7 @@ use std::collections::HashMap;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crate::gpu_cell_agent::{
-    CellAgentGrid, CellAgentState, AgentExecutionRecord,
-    FiberRegistry, FiberType,
+    CellAgentGrid,
 };
 use crate::constraint_theory::geometric_twin::GeometricTwinMap;
 
@@ -298,8 +297,6 @@ pub struct SpreadsheetBridge {
     agent_grid: CellAgentGrid,
     /// Geometric twin map (from constraint_theory module).
     twin_map: GeometricTwinMap,
-    /// Fiber registry for efficiency assessment.
-    fiber_registry: FiberRegistry,
     /// Configuration.
     config: BridgeConfig,
     /// Total tick count.
@@ -353,7 +350,7 @@ impl SpreadsheetBridge {
 
     /// Create a new SpreadsheetBridge with custom configuration.
     pub fn with_config(rows: u32, cols: u32, config: BridgeConfig) -> Self {
-        let mut agent_grid = CellAgentGrid::new(rows, cols);
+        let agent_grid = CellAgentGrid::new(rows, cols);
         let mut twin_map = GeometricTwinMap::new(rows, cols);
         twin_map.build_default_topology();
 
@@ -376,7 +373,6 @@ impl SpreadsheetBridge {
             recent_edits: Vec::new(),
             agent_grid,
             twin_map,
-            fiber_registry: FiberRegistry::default_fibers(),
             config,
             tick_count: 0,
             total_events: 0,
@@ -430,7 +426,7 @@ impl SpreadsheetBridge {
     /// graph, and triggers a harvest of the new data pattern.
     pub fn register_formula(&mut self, row: u32, col: u32, formula: &str) {
         let key = cell_key(row, col);
-        let old_formula = self.formulas.get(&key).cloned().unwrap_or_default();
+        let _old_formula = self.formulas.get(&key).cloned().unwrap_or_default();
 
         // Parse dependencies from the formula.
         let deps = parse_formula_dependencies(formula, self.rows, self.cols);
@@ -513,8 +509,8 @@ impl SpreadsheetBridge {
             }
 
             // Check if Ramification is needed.
-            if pattern.needs_ramification() {
-                if chain_len >= ramification_threshold {
+            if pattern.needs_ramification()
+                && chain_len >= ramification_threshold {
                     let (threads, block_size) = spawn_params;
                     root.ramification_active = true;
 
@@ -526,7 +522,6 @@ impl SpreadsheetBridge {
                         recommended_block_size: block_size,
                     });
                 }
-            }
         }
 
         // Store formula.
@@ -610,7 +605,7 @@ impl SpreadsheetBridge {
         // Check for cells that have cooled down.
         let now = now_epoch_ms();
         let mut cooled = Vec::new();
-        for (key, root) in &self.roots {
+        for root in self.roots.values() {
             if root.is_hot {
                 let cutoff = now.saturating_sub(1000);
                 let recent = root.recent_access_times.iter()
@@ -796,7 +791,7 @@ impl SpreadsheetBridge {
         let warp_size = 32u32;
 
         // Round up to warp boundary.
-        let threads = ((raw_threads + warp_size - 1) / warp_size) * warp_size;
+        let threads = raw_threads.div_ceil(warp_size) * warp_size;
         let threads = threads.min(self.config.max_spawn_threads);
 
         // Block size: at least min_block_size, at most threads.
@@ -1267,11 +1262,9 @@ pub fn parse_spreadsheet_args(args: &[String]) -> Option<SpreadsheetCliAction> {
 
 /// Run the spreadsheet bridge demonstration.
 pub fn run_demo() {
-    println!("{}",
-        "==================================================================");
+    println!("==================================================================");
     println!("   cudaclaw Spreadsheet Bridge -- Demonstration");
-    println!("{}",
-        "==================================================================");
+    println!("==================================================================");
     println!();
 
     let mut bridge = SpreadsheetBridge::new(16, 16);
@@ -1286,7 +1279,7 @@ pub fn run_demo() {
         (3, 0, 40.0, "Revenue Q4"),
         (4, 0, 0.0, "Total (formula cell)"),
     ];
-    for &(r, c, v, desc) in &edits {
+    for &(r, c, v, _desc) in &edits {
         bridge.on_cell_edit(r, c, v);
         let root = bridge.get_root(r, c).unwrap();
         println!(
@@ -1393,7 +1386,7 @@ pub fn run_demo() {
                 }
             }
             RamificationEvent::FormulaHarvested {
-                row, col, detected_pattern, dependency_count, ..
+                ..
             } => {
                 harvest_count += 1;
             }

@@ -66,7 +66,7 @@ The JSON object should contain the following keys: 'block_size', 'warps_per_bloc
         );
 
         let response = self.client
-            .post(&format!("{}/chat/completions", self.base_url))
+            .post(format!("{}/chat/completions", self.base_url))
             .bearer_auth(&self.api_key)
             .json(&serde_json::json!({
                 "model": self.model_name,
@@ -82,7 +82,8 @@ The JSON object should contain the following keys: 'block_size', 'warps_per_bloc
             .await?;
 
         let choices = response["choices"].as_array().ok_or("Invalid response format: missing 'choices'")?;
-        let message = choices[0]["message"]["content"].as_str().ok_or("Invalid response format: missing 'content'")?;
+        let first = choices.first().ok_or("Invalid response format: 'choices' is empty")?;
+        let message = first["message"]["content"].as_str().ok_or("Invalid response format: missing 'content'")?;
 
         let params: OptimizationParameters = serde_json::from_str(message)?;
 

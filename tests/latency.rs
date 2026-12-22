@@ -71,8 +71,8 @@ const QUEUE_SIZE: u32 = 16;
 /// Physical buffer capacity matching src/cuda_claw.rs QUEUE_SIZE.
 const BUFFER_SIZE: usize = 1024;
 
-/// Mirrors Command in src/cuda_claw.rs (#[repr(C, packed(8))], 48 bytes)
-#[repr(C, packed(8))]
+/// Mirrors Command in src/cuda_claw.rs (#[repr(C, packed(4))], 48 bytes)
+#[repr(C, packed(4))]
 #[derive(Debug, Clone, Copy)]
 struct Command {
     cmd_type:    u32,

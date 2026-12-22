@@ -11,7 +11,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::dna::{
-    ConstraintCategory, ConstraintDna, ConstraintSeverity, ConstraintValue, SuperConstraint,
+    ConstraintDna, ConstraintSeverity, SuperConstraint,
 };
 
 // ============================================================

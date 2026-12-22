@@ -17,7 +17,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::execution_log::ExecutionLog;
-use crate::constraint_theory::dna::{ConstraintDna, ConstraintCategory, ConstraintValue};
+use crate::constraint_theory::dna::{ConstraintDna, ConstraintValue};
 
 // ============================================================
 // Fiber Report
