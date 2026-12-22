@@ -628,7 +628,7 @@ impl SpreadsheetBridge {
         }
 
         // Drain and return events.
-        let events: Vec<_> = self.pending_events.drain(..).collect();
+        let events = std::mem::take(&mut self.pending_events);
         self.total_events += events.len() as u64;
         events
     }
@@ -812,7 +812,7 @@ impl SpreadsheetBridge {
 
     /// Analyze the buffered recent edits for spatial patterns.
     fn analyze_edit_batch(&mut self) {
-        let edits: Vec<(u32, u32, f64)> = self.recent_edits.drain(..).collect();
+        let edits = std::mem::take(&mut self.recent_edits);
 
         if edits.is_empty() {
             return;
