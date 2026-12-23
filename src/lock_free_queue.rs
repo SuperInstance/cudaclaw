@@ -17,8 +17,7 @@
 // ============================================================
 
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
-use std::ptr;
-use crate::cuda_claw::{Command, CommandQueueHost, QueueStatus, CommandType};
+use crate::cuda_claw::{Command, CommandQueueHost, QueueStatus};
 
 // ============================================================
 // Atomic Operations for Lock-Free Queue
@@ -56,25 +55,6 @@ unsafe fn atomic_compare_exchange_u32(
     atomic.compare_exchange_weak(expected, desired, Ordering::SeqCst, Ordering::Relaxed).is_ok()
 }
 
-/// Atomic fetch-and-add for uint32_t
-///
-/// Atomically adds a value to a uint32_t and returns the previous value.
-/// Compatible with CUDA's atomicAdd operation.
-///
-/// # Arguments
-///
-/// * `ptr` - Volatile pointer to the uint32_t value
-/// * `value` - Value to add
-///
-/// # Returns
-///
-/// The previous value before the addition
-#[inline]
-unsafe fn atomic_fetch_add_u32(ptr: *const u32, value: u32) -> u32 {
-    let atomic = &*(ptr as *const AtomicU32);
-    atomic.fetch_add(value, Ordering::SeqCst)
-}
-
 /// Atomic fetch-and-add for uint64_t
 ///
 /// Atomically adds a value to a uint64_t and returns the previous value.
@@ -96,7 +76,7 @@ unsafe fn atomic_fetch_add_u64(ptr: *const u64, value: u64) -> u64 {
 
 // ============================================================
 // Queue State Management
-/// ============================================================
+// ============================================================
 
 /// Queue capacity (must match QUEUE_SIZE in CUDA and cuda_claw.rs)
 pub const QUEUE_SIZE: u32 = 1024;
@@ -153,22 +133,14 @@ impl LockFreeCommandQueue {
     ///
     /// # Example
     ///
-    /// ```rust
-    /// use lock_free_queue::LockFreeCommandQueue;
+    /// ```
+    /// use cudaclaw::cuda_claw::{Command, CommandQueueHost, CommandType};
+    /// use cudaclaw::lock_free_queue::LockFreeCommandQueue;
     ///
-    /// let cmd = Command {
-    ///     cmd_type: CommandType::CMD_ADD,
-    ///     id: 1,
-    ///     timestamp: 12345,
-    ///     data_a: 10.0,
-    ///     data_b: 0.0,
-    /// };
+    /// let mut queue = Box::new(CommandQueueHost::default());
+    /// let cmd = Command::new(CommandType::Add, 1).with_data(10.0, 32.0);
     ///
-    /// if LockFreeCommandQueue::push_command(&mut queue, cmd) {
-    ///     println!("Command pushed successfully");
-    /// } else {
-    ///     println!("Queue is full");
-    /// }
+    /// assert!(LockFreeCommandQueue::push_command(&mut queue, cmd));
     /// ```
     #[inline]
     pub fn push_command(queue: &mut CommandQueueHost, cmd: Command) -> bool {
@@ -235,10 +207,14 @@ impl LockFreeCommandQueue {
     ///
     /// # Example
     ///
-    /// ```rust
-    /// let commands = vec![cmd1, cmd2, cmd3];
-    /// let pushed = LockFreeCommandQueue::push_commands_batch(&mut queue, &commands);
-    /// println!("Pushed {} commands", pushed);
+    /// ```
+    /// use cudaclaw::cuda_claw::{Command, CommandQueueHost, CommandType};
+    /// use cudaclaw::lock_free_queue::LockFreeCommandQueue;
+    ///
+    /// let mut queue = Box::new(CommandQueueHost::default());
+    /// let commands: Vec<Command> = (1..=3).map(|id| Command::new(CommandType::NoOp, id)).collect();
+    ///
+    /// assert_eq!(LockFreeCommandQueue::push_commands_batch(&mut queue, &commands), 3);
     /// ```
     pub fn push_commands_batch(queue: &mut CommandQueueHost, cmds: &[Command]) -> u32 {
         let mut pushed = 0;
@@ -272,13 +248,19 @@ impl LockFreeCommandQueue {
     ///
     /// # Example
     ///
-    /// ```rust
-    /// // Wait up to 1 second for space
-    /// let success = LockFreeCommandQueue::wait_for_space(
-    ///     &mut queue,
-    ///     cmd,
-    ///     1_000_000_000 // 1 second in nanoseconds
-    /// );
+    /// ```
+    /// use cudaclaw::cuda_claw::{Command, CommandQueueHost, CommandType};
+    /// use cudaclaw::lock_free_queue::LockFreeCommandQueue;
+    ///
+    /// let mut queue = Box::new(CommandQueueHost::default());
+    /// let cmd = Command::new(CommandType::NoOp, 1);
+    ///
+    /// // Try at most 1,000 more times when the queue is full.
+    /// assert!(LockFreeCommandQueue::wait_for_space(&mut queue, cmd, 1_000));
+    ///
+    /// // Nothing empties this queue, so once it is full there is never space.
+    /// while LockFreeCommandQueue::push_command(&mut queue, cmd) {}
+    /// assert!(!LockFreeCommandQueue::wait_for_space(&mut queue, cmd, 1_000));
     /// ```
     pub fn wait_for_space(queue: &mut CommandQueueHost, cmd: Command, max_spins: u32) -> bool {
         let mut spins = 0;
@@ -458,6 +440,7 @@ impl LockFreeCommandQueue {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cuda_claw::CommandType;
     use std::mem::zeroed;
 
     #[test]
@@ -476,9 +459,12 @@ mod tests {
             id: 1,
             timestamp: 0,
             data_a: 10.0,
-            data_b: i as f32 * 20.0,
+            data_b: 20.0,
             result: 0.0,
             batch_data: 0,
+            batch_count: 0,
+            _padding: 0,
+            result_code: 0,
         };
 
         assert!(LockFreeCommandQueue::push_command(&mut queue, cmd));
@@ -498,6 +484,9 @@ mod tests {
             data_b: 0.0,
             result: 0.0,
             batch_data: 0,
+            batch_count: 0,
+            _padding: 0,
+            result_code: 0,
         };
 
         // Fill queue to capacity (QUEUE_SIZE - 1 to distinguish full from empty)
@@ -524,6 +513,9 @@ mod tests {
             data_b: 0.0,
             result: 0.0,
             batch_data: 0,
+            batch_count: 0,
+            _padding: 0,
+            result_code: 0,
         };
 
         let commands = vec![cmd; 5];

@@ -35,3 +35,5 @@ openai-api-rs = "0.1"
 default = []
 cuda = ["cust"]
 gpu-metrics = ["nvml-wrapper"]
+# Compile kernels at run time with NVIDIA's libnvrtc. Without it compilation is simulated.
+nvrtc = []

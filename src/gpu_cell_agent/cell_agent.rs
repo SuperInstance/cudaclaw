@@ -24,8 +24,10 @@ use std::collections::HashMap;
 /// Runtime state of a cell agent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[repr(u32)]
+#[derive(Default)]
 pub enum CellAgentState {
     /// Agent is idle — no pending work.
+    #[default]
     Idle = 0,
     /// Agent is executing its Muscle Fiber kernel.
     Executing = 1,
@@ -39,11 +41,6 @@ pub enum CellAgentState {
     Migrating = 5,
 }
 
-impl Default for CellAgentState {
-    fn default() -> Self {
-        CellAgentState::Idle
-    }
-}
 
 // ============================================================
 // Cell Agent (GPU-compatible)
@@ -399,7 +396,7 @@ impl CellAgentGrid {
             .map(|f| (f.block_size, f.registers_per_thread, f.shared_memory_bytes))
             .unwrap_or((256, 32, 4096));
 
-        let grid_dim = (total + block_dim - 1) / block_dim;
+        let grid_dim = total.div_ceil(block_dim);
 
         AgentKernelConfig {
             grid_dim,

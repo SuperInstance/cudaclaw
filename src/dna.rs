@@ -1479,7 +1479,7 @@ impl ExhaustPolicy {
 
         // Power limit: estimate TDP from core clock and SM count
         // (rough heuristic; real value comes from NVML at runtime)
-        let estimated_tdp = (hw.sm_count as f64 * 2.5).max(150.0).min(600.0);
+        let estimated_tdp = (hw.sm_count as f64 * 2.5).clamp(150.0, 600.0);
 
         ExhaustPolicy {
             register_prune_threshold: register_prune,
@@ -1874,7 +1874,7 @@ impl ResourceSoil {
         }
 
         // Check warp slots
-        let warps_needed = (fiber.block_size + 31) / 32; // round up
+        let warps_needed = fiber.block_size.div_ceil(32); // round up
         if let Some(bound) = constraints.resource_bounds.get("resource.warp_slot_limit") {
             if let DnaBoundValue::IntMax(max) = &bound.value {
                 if warps_needed as u64 > *max {
@@ -1990,6 +1990,7 @@ impl ResourceSoil {
 }
 
 /// Map compute capability to architecture family name.
+#[cfg(any(feature = "cuda", test))]
 fn arch_name_from_cc(major: u32, minor: u32) -> String {
     match (major, minor) {
         (3, _) => "Kepler".into(),
@@ -3020,6 +3021,12 @@ pub enum DnaKernelSource {
     None,
 }
 
+impl Default for DnaMuscleFiberMap {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl DnaMuscleFiberMap {
     /// Create an empty fiber map.
     pub fn new() -> Self {
@@ -3438,6 +3445,12 @@ impl DnaExhaustionAggregate {
             avg_nutrient_score: 1.0,
             critical_sm_events: 0,
         }
+    }
+}
+
+impl Default for DnaExhaustionMetrics {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

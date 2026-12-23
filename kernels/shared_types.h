@@ -27,6 +27,7 @@
 #ifndef SHARED_TYPES_H
 #define SHARED_TYPES_H
 
+#include <stddef.h>
 #include <cuda_runtime.h>
 #include <stdint.h>
 
@@ -90,12 +91,12 @@ struct CommandQueue {
     // ============================================================
     // Fixed-size circular buffer for command storage
     // Total size: 1024 commands × 48 bytes = 48 KB
-    Command buffer[1024];          // offset 0,    48,992 bytes - Command ring buffer
+    Command buffer[1024];          // offset 0,    49,152 bytes - Command ring buffer
 
     // ============================================================
     // QUEUE STATUS (volatile for cross-CPU/GPU visibility)
     // ============================================================
-    volatile uint32_t status;       // offset 48,992, 4 bytes  - Queue status
+    volatile uint32_t status;       // offset 49,152, 4 bytes  - Queue status
 
     // ============================================================
     // LOCK-FREE SPSC QUEUE INDICES
@@ -109,27 +110,33 @@ struct CommandQueue {
     // - No need for atomic operations with single producer/consumer
     // - __threadfence_system() provides PCIe visibility separately
     // - Minimal overhead (~2-5ns vs ~50-100ns for atomic operations)
-    volatile uint32_t head;        // offset 48,996, 4 bytes - Write index (volatile)
-    volatile uint32_t tail;        // offset 49,000, 4 bytes - Read index (volatile)
+    volatile uint32_t head;        // offset 49,156, 4 bytes - Write index (volatile)
+    volatile uint32_t tail;        // offset 49,160, 4 bytes - Read index (volatile)
 
     // ============================================================
     // CONTROL FLAGS (volatile)
     // ============================================================
-    volatile bool is_running;       // offset 49,004, 1 byte   - Kernel running flag
-    uint8_t _padding[3];            // offset 49,005, 3 bytes   - Alignment padding
+    volatile bool is_running;       // offset 49,164, 1 byte   - Kernel running flag
+    uint8_t _padding[3];            // offset 49,165, 3 bytes   - Alignment padding
 
     // ============================================================
     // STATISTICS (optional, for monitoring)
     // ============================================================
-    volatile uint64_t commands_sent;     // offset 49,008, 8 bytes - Total commands sent
-    volatile uint64_t commands_processed; // offset 49,016, 8 bytes - Total commands processed
-    uint8_t _stats_padding[8];      // offset 49,024, 8 bytes   - Future expansion
+    volatile uint64_t commands_sent;     // offset 49,168, 8 bytes - Total commands sent
+    volatile uint64_t commands_processed; // offset 49,176, 8 bytes - Total commands processed
+    uint8_t _stats_padding[8];      // offset 49,184, 8 bytes   - Future expansion
 };
 #pragma pack(pop)
 
 // Total size: 49,192 bytes (same as before)
 // Compile-time verification
 static_assert(sizeof(CommandQueue) == 49192, "CommandQueue size mismatch");
+static_assert(offsetof(Command, batch_data) == 28 && offsetof(Command, result_code) == 44,
+              "Command fields must be where src/cuda_claw.rs puts them");
+static_assert(offsetof(CommandQueue, status) == 49152 && offsetof(CommandQueue, head) == 49156 &&
+              offsetof(CommandQueue, tail) == 49160 && offsetof(CommandQueue, commands_sent) == 49168 &&
+              offsetof(CommandQueue, commands_processed) == 49176,
+              "CommandQueue fields must be where src/cuda_claw.rs puts them");
 
 // ============================================================
 // FIELD OFFSET VERIFICATION
@@ -173,18 +180,19 @@ static_assert(sizeof(CommandQueue) == 49192, "CommandQueue size mismatch");
 // │         │  - padding      │ 24    │ Alignment             │
 // └─────────────────────────────────────────────────────────┘
 //
-// COMMAND QUEUE STRUCTURE (49,028 bytes):
+// COMMAND QUEUE STRUCTURE (49,192 bytes):
 // ┌─────────────────────────────────────────────────────────┐
 // │ offset      │ field              │ size    │ description │
 // ├─────────────────────────────────────────────────────────┤
-// │ 0           │ buffer[1024]       │ 48,992  │ Ring buffer │
-// │ 48,992      │ head               │ 4       │ Write index │
-// │ 48,996      │ tail               │ 4       │ Read index  │
-// │ 49,000      │ is_running         │ 1       │ Running flag│
-// │ 49,001      │ padding            │ 3       │ Alignment   │
-// │ 49,004      │ commands_sent      │ 8       │ Statistics  │
-// │ 49,012      │ commands_processed │ 8       │ Statistics  │
-// │ 49,020      │ padding            │ 8       │ Reserved    │
+// │ 0           │ buffer[1024]       │ 49,152  │ Ring buffer │
+// │ 49,152      │ status             │ 4       │ Queue status│
+// │ 49,156      │ head               │ 4       │ Write index │
+// │ 49,160      │ tail               │ 4       │ Read index  │
+// │ 49,164      │ is_running         │ 1       │ Running flag│
+// │ 49,165      │ _padding           │ 3       │ Alignment   │
+// │ 49,168      │ commands_sent      │ 8       │ Statistics  │
+// │ 49,176      │ commands_processed │ 8       │ Statistics  │
+// │ 49,184      │ padding            │ 8       │ Reserved    │
 // └─────────────────────────────────────────────────────────┘
 //
 // ============================================================

@@ -148,11 +148,9 @@ impl AgentResourceUsage {
 
     /// Register count per thread.
     pub fn regs_per_thread(&self) -> u32 {
-        if self.threads_active > 0 {
-            self.registers_used / self.threads_active
-        } else {
-            0
-        }
+        self.registers_used
+            .checked_div(self.threads_active)
+            .unwrap_or(0)
     }
 }
 

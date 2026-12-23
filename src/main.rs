@@ -1,10 +1,9 @@
-use cuda_claw::{CommandQueueHost, Command, CommandType};
+use cudaclaw::cuda_claw::{CommandQueueHost, Command, CommandType};
 #[cfg(feature = "cuda")]
-use cuda_claw::CudaClawExecutor;
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use cudaclaw::cuda_claw::CudaClawExecutor;
 
 // Terminal color codes for output
+#[cfg(feature = "cuda")]
 mod colors {
     pub const RESET: &str = "\x1b[0m";
     pub const CYAN: &str = "\x1b[36m";
@@ -20,42 +19,21 @@ mod colors {
 }
 
 #[cfg(feature = "cuda")]
-mod agent;
+use std::sync::{Arc, Mutex};
 #[cfg(feature = "cuda")]
-mod alignment;
+use std::time::Duration;
 #[cfg(feature = "cuda")]
-mod bridge;
-mod constraint_theory;
-mod cuda_claw;
-mod dispatcher;
-mod dna;
-mod gpu_cell_agent;
-mod gpu_metrics;
-mod installer;
-mod lock_free_queue;
-mod ml_feedback;
-mod ramify;
-mod ramify_monitor;
-mod runtime;
-mod spreadsheet_bridge;
-mod monitor;
+use cudaclaw::agent::{AgentDispatcher, AgentOperation, AgentType, CellRef, SuperInstance};
 #[cfg(feature = "cuda")]
-mod volatile_dispatcher;
-
+use cudaclaw::alignment::{assert_alignment, verify_alignment, KernelConfig, KernelLifecycleManager, print_alignment_report};
 #[cfg(feature = "cuda")]
-use agent::{AgentDispatcher, AgentOperation, AgentType, CellRef, SuperInstance};
+use cudaclaw::bridge::{GpuBridge, allocate_command_queue};
 #[cfg(feature = "cuda")]
-use alignment::{assert_alignment, verify_alignment, KernelConfig, KernelLifecycleManager, print_alignment_report};
+use cudaclaw::dispatcher::{GpuDispatcher, create_add_command, create_add_batch, calculate_batch_stats};
+use cudaclaw::gpu_metrics::{GpuMetricsCollector, HighResolutionTimer, LatencyStats};
+use cudaclaw::lock_free_queue::LockFreeCommandQueue;
 #[cfg(feature = "cuda")]
-use bridge::{GpuBridge, allocate_command_queue};
-#[cfg(feature = "cuda")]
-use dispatcher::{GpuDispatcher, create_add_command, create_add_batch, calculate_batch_stats};
-use dispatcher::{SpinLockDispatcher, BenchmarkConfig, create_noop_command, create_noop_batch};
-use gpu_metrics::{GpuMetricsCollector, HighResolutionTimer, LatencyStats};
-use lock_free_queue::LockFreeCommandQueue;
-use monitor::{SuperInstanceMonitor, quick_demo};
-#[cfg(feature = "cuda")]
-use volatile_dispatcher::{VolatileDispatcher, RoundTripBenchmark};
+use cudaclaw::volatile_dispatcher::{VolatileDispatcher, RoundTripBenchmark};
 
 #[cfg(feature = "cuda")]
 fn run_persistent_worker_demo() -> Result<(), Box<dyn std::error::Error>> {
@@ -64,7 +42,7 @@ fn run_persistent_worker_demo() -> Result<(), Box<dyn std::error::Error>> {
 
     // Create executor with persistent worker variant
     println!("Initializing CudaClaw executor with PersistentWorker variant...");
-    let mut executor = CudaClawExecutor::with_variant(cuda_claw::KernelVariant::PersistentWorker)?;
+    let mut executor = CudaClawExecutor::with_variant(cudaclaw::cuda_claw::KernelVariant::PersistentWorker)?;
 
     executor.init_queue()?;
     executor.start()?;
@@ -162,7 +140,7 @@ fn run_persistent_worker_demo() -> Result<(), Box<dyn std::error::Error>> {
 //   // without using the CudaClawExecutor wrapper
 //
 //   use cust::memory::UnifiedBuffer;
-//   use cuda_claw::{CommandQueueHost, Command, CommandType, QueueStatus};
+//   use cudaclaw::cuda_claw::{CommandQueueHost, Command, CommandType, QueueStatus};
 //
 //   // 1. Create default queue data
 //   let queue_data = CommandQueueHost::default();
@@ -219,7 +197,7 @@ fn run_alignment_verification() -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(feature = "cuda")]
 fn run_long_running_kernel_demo(
-    command_queue: Arc<Mutex<cust::memory::UnifiedBuffer<cuda_claw::CommandQueueHost>>>
+    command_queue: Arc<Mutex<cust::memory::UnifiedBuffer<cudaclaw::cuda_claw::CommandQueueHost>>>
 ) -> Result<(), Box<dyn std::error::Error>> {
     println!("\n=== Long-Running Kernel Demo ===");
     println!("Demonstrating kernel health monitoring and lifecycle management...\n");
@@ -271,7 +249,7 @@ fn run_long_running_kernel_demo(
 
 #[cfg(feature = "cuda")]
 fn run_gpu_dispatcher_demo(
-    command_queue: Arc<Mutex<cust::memory::UnifiedBuffer<cuda_claw::CommandQueueHost>>>
+    command_queue: Arc<Mutex<cust::memory::UnifiedBuffer<cudaclaw::cuda_claw::CommandQueueHost>>>
 ) -> Result<(), Box<dyn std::error::Error>> {
     println!("\n=== GPU Dispatcher Demo ===");
     println!("Demonstrating high-performance command dispatch...\n");
@@ -330,7 +308,7 @@ fn run_gpu_dispatcher_demo(
     // ============================================================
     println!("\n--- Priority Dispatch ---");
 
-    use dispatcher::DispatchPriority;
+    use cudaclaw::dispatcher::DispatchPriority;
 
     let high_priority_cmd = create_add_command(100.0, 200.0);
     println!("Dispatching high-priority command: 100.0 + 200.0");
@@ -367,7 +345,7 @@ fn run_lock_free_queue_demo() -> Result<(), Box<dyn std::error::Error>> {
     println!("Demonstrating lock-free producer-consumer queue in unified memory...\n");
 
     // Create a command queue in unified memory
-    use cuda_claw::{Command, CommandType, QueueStatus};
+    use cudaclaw::cuda_claw::{Command, CommandType, QueueStatus};
     use cust::memory::UnifiedBuffer;
 
     println!("1. Creating CommandQueue in Unified Memory...");
@@ -462,7 +440,7 @@ fn run_lock_free_queue_demo() -> Result<(), Box<dyn std::error::Error>> {
         let is_full = LockFreeCommandQueue::is_queue_full(&queue_ref);
         let state = LockFreeCommandQueue::get_queue_state(&queue_ref);
 
-        println!("   Queue size: {} / {}", size, lock_free_queue::QUEUE_SIZE - 1);
+        println!("   Queue size: {} / {}", size, cudaclaw::lock_free_queue::QUEUE_SIZE - 1);
         println!("   Is empty: {}", is_empty);
         println!("   Is full: {}", is_full);
         println!("   State: {:?}", state);
@@ -672,25 +650,25 @@ fn run_lock_free_queue_demo() -> Result<(), Box<dyn std::error::Error>> {
 ///
 /// OLD VERSION (Direct UnifiedBuffer usage):
 /// fn init_gpu_bridge() -> Result<(
-///     cust::memory::UnifiedBuffer<cuda_claw::CommandQueueHost>,
-///     cust::memory::UnifiedPointer<cuda_claw::CommandQueueHost>
+///     cust::memory::UnifiedBuffer<cudaclaw::cuda_claw::CommandQueueHost>,
+///     cust::memory::UnifiedPointer<cudaclaw::cuda_claw::CommandQueueHost>
 /// ), Box<dyn std::error::Error>> {
 ///     // ... direct UnifiedBuffer allocation ...
 /// }
 ///
 /// NEW VERSION (Using GpuBridge wrapper):
 /// fn init_gpu_bridge() -> Result<(
-///     GpuBridge<cuda_claw::CommandQueueHost>,
-///     *mut cuda_claw::CommandQueueHost
+///     GpuBridge<cudaclaw::cuda_claw::CommandQueueHost>,
+///     *mut cudaclaw::cuda_claw::CommandQueueHost
 /// ), Box<dyn std::error::Error>> {
 ///     // ... using GpuBridge abstraction ...
 /// }
 #[cfg(feature = "cuda")]
 fn init_gpu_bridge() -> Result<(
-    GpuBridge<cuda_claw::CommandQueueHost>,
-    *mut cuda_claw::CommandQueueHost
+    GpuBridge<cudaclaw::cuda_claw::CommandQueueHost>,
+    *mut cudaclaw::cuda_claw::CommandQueueHost
 ), Box<dyn std::error::Error>> {
-    use cuda_claw::{CommandQueueHost, QueueStatus};
+    use cudaclaw::cuda_claw::{CommandQueueHost, QueueStatus};
 
     println!("Initializing GPU bridge with GpuBridge...");
     println!("  Allocating CommandQueue in Unified Memory...");
@@ -729,7 +707,7 @@ fn run_gpu_bridge_demo() -> Result<(), Box<dyn std::error::Error>> {
 
     // Method 2: Using GpuBridge::init() directly
     println!("\nMethod 2: Using GpuBridge::init() directly");
-    let bridge2 = GpuBridge::<cuda_claw::CommandQueueHost>::init()?;
+    let bridge2 = GpuBridge::<cudaclaw::cuda_claw::CommandQueueHost>::init()?;
     let queue_ptr2 = bridge2.as_device_ptr();
 
     println!("  ✓ Allocated CommandQueue");
@@ -737,7 +715,7 @@ fn run_gpu_bridge_demo() -> Result<(), Box<dyn std::error::Error>> {
 
     // Method 3: Using GpuBridgeBuilder
     println!("\nMethod 3: Using GpuBridgeBuilder for custom configuration");
-    let builder = bridge::GpuBridgeBuilder::<cuda_claw::CommandQueueHost>::new();
+    let builder = cudaclaw::bridge::GpuBridgeBuilder::<cudaclaw::cuda_claw::CommandQueueHost>::new();
     let bridge3 = builder.build()?;
 
     println!("  ✓ Allocated CommandQueue via builder");
@@ -869,8 +847,8 @@ fn run_persistent_kernel_demo() -> Result<(), Box<dyn std::error::Error>> {
 
     for (i, (a, b)) in test_commands.iter().enumerate() {
         // Create ADD command
-        let cmd = cuda_claw::Command::new(
-            cuda_claw::CommandType::Add,
+        let cmd = cudaclaw::cuda_claw::Command::new(
+            cudaclaw::cuda_claw::CommandType::Add,
             i as u32
         )
         .with_add_data(*a, *b)
@@ -949,49 +927,49 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let sub_args: Vec<String> = args[1..].to_vec();
 
         if sub_args.iter().any(|a| a == "--help" || a == "-h") {
-            dna::print_dna_help();
+            cudaclaw::dna::print_dna_help();
             return Ok(());
         }
 
-        match dna::parse_dna_args(&sub_args) {
-            Some(dna::DnaCliAction::Demo) => {
-                dna::run_demo();
+        match cudaclaw::dna::parse_dna_args(&sub_args) {
+            Some(cudaclaw::dna::DnaCliAction::Demo) => {
+                cudaclaw::dna::run_demo();
                 return Ok(());
             }
-            Some(dna::DnaCliAction::Show) => {
-                dna::show_dna();
+            Some(cudaclaw::dna::DnaCliAction::Show) => {
+                cudaclaw::dna::show_dna();
                 return Ok(());
             }
-            Some(dna::DnaCliAction::Validate) => {
-                dna::validate_dna();
+            Some(cudaclaw::dna::DnaCliAction::Validate) => {
+                cudaclaw::dna::validate_dna();
                 return Ok(());
             }
-            Some(dna::DnaCliAction::Probe) => {
-                dna::run_probe();
+            Some(cudaclaw::dna::DnaCliAction::Probe) => {
+                cudaclaw::dna::run_probe();
                 return Ok(());
             }
-            Some(dna::DnaCliAction::Identity) => {
-                dna::show_identity();
+            Some(cudaclaw::dna::DnaCliAction::Identity) => {
+                cudaclaw::dna::show_identity();
                 return Ok(());
             }
-            Some(dna::DnaCliAction::CheckIdentity) => {
-                dna::run_check_identity();
+            Some(cudaclaw::dna::DnaCliAction::CheckIdentity) => {
+                cudaclaw::dna::run_check_identity();
                 return Ok(());
             }
-            Some(dna::DnaCliAction::Soil) => {
-                dna::run_soil_demo();
+            Some(cudaclaw::dna::DnaCliAction::Soil) => {
+                cudaclaw::dna::run_soil_demo();
                 return Ok(());
             }
-            Some(dna::DnaCliAction::Export(path)) => {
-                let role = dna::RamifiedRole::default_spreadsheet_engine();
+            Some(cudaclaw::dna::DnaCliAction::Export(path)) => {
+                let role = cudaclaw::dna::RamifiedRole::default_spreadsheet_engine();
                 match role.save_to_file(&path) {
                     Ok(()) => println!("DNA exported to {}", path),
                     Err(e) => eprintln!("Export failed: {}", e),
                 }
                 return Ok(());
             }
-            Some(dna::DnaCliAction::Import(path)) => {
-                match dna::RamifiedRole::load_from_file(&path) {
+            Some(cudaclaw::dna::DnaCliAction::Import(path)) => {
+                match cudaclaw::dna::RamifiedRole::load_from_file(&path) {
                     Ok(loaded) => {
                         println!("DNA imported from {} (validated OK)", path);
                         loaded.print_summary();
@@ -1001,7 +979,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 return Ok(());
             }
             None => {
-                dna::print_dna_help();
+                cudaclaw::dna::print_dna_help();
                 return Ok(());
             }
         }
@@ -1014,34 +992,34 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let sub_args: Vec<String> = args[1..].to_vec();
 
         if sub_args.iter().any(|a| a == "--help" || a == "-h") {
-            constraint_theory::print_constraint_help();
+            cudaclaw::constraint_theory::print_constraint_help();
             return Ok(());
         }
 
-        match constraint_theory::parse_constraint_args(&sub_args) {
-            Some(constraint_theory::ConstraintCliAction::ShowDna) => {
-                constraint_theory::show_dna();
+        match cudaclaw::constraint_theory::parse_constraint_args(&sub_args) {
+            Some(cudaclaw::constraint_theory::ConstraintCliAction::ShowDna) => {
+                cudaclaw::constraint_theory::show_dna();
                 return Ok(());
             }
-            Some(constraint_theory::ConstraintCliAction::Validate) => {
-                constraint_theory::validate_dna();
+            Some(cudaclaw::constraint_theory::ConstraintCliAction::Validate) => {
+                cudaclaw::constraint_theory::validate_dna();
                 return Ok(());
             }
-            Some(constraint_theory::ConstraintCliAction::Export(path)) => {
-                let dna = constraint_theory::ConstraintDna::default_system_dna();
+            Some(cudaclaw::constraint_theory::ConstraintCliAction::Export(path)) => {
+                let dna = cudaclaw::constraint_theory::ConstraintDna::default_system_dna();
                 let json = serde_json::to_string_pretty(&dna).unwrap();
                 std::fs::write(&path, &json).expect("Failed to write DNA file");
                 println!("DNA exported to {}", path);
                 return Ok(());
             }
-            Some(constraint_theory::ConstraintCliAction::Import(path)) => {
+            Some(cudaclaw::constraint_theory::ConstraintCliAction::Import(path)) => {
                 let json = std::fs::read_to_string(&path).expect("Failed to read DNA file");
-                let _dna: constraint_theory::ConstraintDna = serde_json::from_str(&json).expect("Invalid DNA JSON");
+                let _dna: cudaclaw::constraint_theory::ConstraintDna = serde_json::from_str(&json).expect("Invalid DNA JSON");
                 println!("DNA imported from {} (validated OK)", path);
                 return Ok(());
             }
-            Some(constraint_theory::ConstraintCliAction::ShowTwins) => {
-                let mut twin_map = constraint_theory::GeometricTwinMap::new(8, 8);
+            Some(cudaclaw::constraint_theory::ConstraintCliAction::ShowTwins) => {
+                let mut twin_map = cudaclaw::constraint_theory::GeometricTwinMap::new(8, 8);
                 twin_map.build_default_topology();
                 println!("Geometric Twin Topology: {} nodes, {} bindings",
                     twin_map.node_count(), twin_map.binding_count());
@@ -1050,12 +1028,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 return Ok(());
             }
-            Some(constraint_theory::ConstraintCliAction::Demo) => {
-                constraint_theory::run_demo();
+            Some(cudaclaw::constraint_theory::ConstraintCliAction::Demo) => {
+                cudaclaw::constraint_theory::run_demo();
                 return Ok(());
             }
             None => {
-                constraint_theory::print_constraint_help();
+                cudaclaw::constraint_theory::print_constraint_help();
                 return Ok(());
             }
         }
@@ -1068,25 +1046,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let sub_args: Vec<String> = args[1..].to_vec();
 
         if sub_args.iter().any(|a| a == "--help" || a == "-h") {
-            gpu_cell_agent::print_agent_help();
+            cudaclaw::gpu_cell_agent::print_agent_help();
             return Ok(());
         }
 
-        match gpu_cell_agent::parse_agent_args(&sub_args) {
-            Some(gpu_cell_agent::AgentCliAction::Demo { rows, cols }) => {
-                gpu_cell_agent::run_demo(rows, cols);
+        match cudaclaw::gpu_cell_agent::parse_agent_args(&sub_args) {
+            Some(cudaclaw::gpu_cell_agent::AgentCliAction::Demo { rows, cols }) => {
+                cudaclaw::gpu_cell_agent::run_demo(rows, cols);
                 return Ok(());
             }
-            Some(gpu_cell_agent::AgentCliAction::Status { rows, cols }) => {
-                gpu_cell_agent::show_status(rows, cols);
+            Some(cudaclaw::gpu_cell_agent::AgentCliAction::Status { rows, cols }) => {
+                cudaclaw::gpu_cell_agent::show_status(rows, cols);
                 return Ok(());
             }
-            Some(gpu_cell_agent::AgentCliAction::ListFibers) => {
-                gpu_cell_agent::list_fibers();
+            Some(cudaclaw::gpu_cell_agent::AgentCliAction::ListFibers) => {
+                cudaclaw::gpu_cell_agent::list_fibers();
                 return Ok(());
             }
             None => {
-                gpu_cell_agent::print_agent_help();
+                cudaclaw::gpu_cell_agent::print_agent_help();
                 return Ok(());
             }
         }
@@ -1099,30 +1077,30 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let sub_args: Vec<String> = args[1..].to_vec();
 
         if sub_args.iter().any(|a| a == "--help" || a == "-h") {
-            ml_feedback::print_feedback_help();
+            cudaclaw::ml_feedback::print_feedback_help();
             return Ok(());
         }
 
-        match ml_feedback::parse_feedback_args(&sub_args) {
-            Some(ml_feedback::FeedbackCliAction::Demo) => {
-                ml_feedback::run_demo();
+        match cudaclaw::ml_feedback::parse_feedback_args(&sub_args) {
+            Some(cudaclaw::ml_feedback::FeedbackCliAction::Demo) => {
+                cudaclaw::ml_feedback::run_demo();
                 return Ok(());
             }
-            Some(ml_feedback::FeedbackCliAction::Status) => {
-                ml_feedback::show_status();
+            Some(cudaclaw::ml_feedback::FeedbackCliAction::Status) => {
+                cudaclaw::ml_feedback::show_status();
                 return Ok(());
             }
-            Some(ml_feedback::FeedbackCliAction::Analyze) => {
-                ml_feedback::run_demo(); // Analyze runs the full pipeline
+            Some(cudaclaw::ml_feedback::FeedbackCliAction::Analyze) => {
+                cudaclaw::ml_feedback::run_demo(); // Analyze runs the full pipeline
                 return Ok(());
             }
-            Some(ml_feedback::FeedbackCliAction::Apply) => {
-                ml_feedback::run_demo(); // Apply runs and applies mutations
+            Some(cudaclaw::ml_feedback::FeedbackCliAction::Apply) => {
+                cudaclaw::ml_feedback::run_demo(); // Apply runs and applies mutations
                 return Ok(());
             }
-            Some(ml_feedback::FeedbackCliAction::Export(path)) => {
+            Some(cudaclaw::ml_feedback::FeedbackCliAction::Export(path)) => {
                 // Run analysis and export report
-                use ml_feedback::{ExecutionLog, ExecutionEntry, SuccessAnalyzer};
+                use cudaclaw::ml_feedback::{ExecutionLog, ExecutionEntry, SuccessAnalyzer};
                 let mut log = ExecutionLog::new(1000);
                 for i in 0..100 {
                     log.record(ExecutionEntry {
@@ -1137,7 +1115,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                         timestamp_epoch: 1000 + i as u64,
                     });
                 }
-                let dna = constraint_theory::ConstraintDna::default_system_dna();
+                let dna = cudaclaw::constraint_theory::ConstraintDna::default_system_dna();
                 let analyzer = SuccessAnalyzer::new(dna);
                 let report = analyzer.analyze(&log);
                 let json = serde_json::to_string_pretty(&report).unwrap();
@@ -1146,7 +1124,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 return Ok(());
             }
             None => {
-                ml_feedback::print_feedback_help();
+                cudaclaw::ml_feedback::print_feedback_help();
                 return Ok(());
             }
         }
@@ -1162,25 +1140,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let sub_args: Vec<String> = args[1..].to_vec();
 
         if sub_args.iter().any(|a| a == "--help" || a == "-h") {
-            ramify_monitor::print_monitor_help();
+            cudaclaw::ramify_monitor::print_monitor_help();
             return Ok(());
         }
 
-        match ramify_monitor::parse_monitor_args(&sub_args) {
-            Some(ramify_monitor::MonitorCliAction::Demo) => {
-                ramify_monitor::run_demo();
+        match cudaclaw::ramify_monitor::parse_monitor_args(&sub_args) {
+            Some(cudaclaw::ramify_monitor::MonitorCliAction::Demo) => {
+                cudaclaw::ramify_monitor::run_demo();
                 return Ok(());
             }
-            Some(ramify_monitor::MonitorCliAction::Html(path)) => {
-                ramify_monitor::run_html_export(&path);
+            Some(cudaclaw::ramify_monitor::MonitorCliAction::Html(path)) => {
+                cudaclaw::ramify_monitor::run_html_export(&path);
                 return Ok(());
             }
-            Some(ramify_monitor::MonitorCliAction::Json(path)) => {
-                ramify_monitor::run_json_export(&path);
+            Some(cudaclaw::ramify_monitor::MonitorCliAction::Json(path)) => {
+                cudaclaw::ramify_monitor::run_json_export(&path);
                 return Ok(());
             }
             None => {
-                ramify_monitor::print_monitor_help();
+                cudaclaw::ramify_monitor::print_monitor_help();
                 return Ok(());
             }
         }
@@ -1196,29 +1174,29 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         // Handle --help
         if sub_args.iter().any(|a| a == "--help" || a == "-h") {
-            ramify::print_ramify_help();
+            cudaclaw::ramify::print_ramify_help();
             return Ok(());
         }
 
-        match ramify::parse_ramify_args(&sub_args) {
-            Some(ramify::RamifyCliAction::Status) | Some(ramify::RamifyCliAction::StatusWithConfig(..)) => {
-                let config = match ramify::parse_ramify_args(&sub_args) {
-                    Some(ramify::RamifyCliAction::StatusWithConfig(c)) => c,
-                    _ => ramify::RamifyConfig::default(),
+        match cudaclaw::ramify::parse_ramify_args(&sub_args) {
+            Some(cudaclaw::ramify::RamifyCliAction::Status) | Some(cudaclaw::ramify::RamifyCliAction::StatusWithConfig(..)) => {
+                let config = match cudaclaw::ramify::parse_ramify_args(&sub_args) {
+                    Some(cudaclaw::ramify::RamifyCliAction::StatusWithConfig(c)) => c,
+                    _ => cudaclaw::ramify::RamifyConfig::default(),
                 };
-                ramify::show_status(config);
+                cudaclaw::ramify::show_status(config);
                 return Ok(());
             }
-            Some(ramify::RamifyCliAction::Demo) | Some(ramify::RamifyCliAction::DemoWithConfig(..)) => {
-                let config = match ramify::parse_ramify_args(&sub_args) {
-                    Some(ramify::RamifyCliAction::DemoWithConfig(c)) => c,
-                    _ => ramify::RamifyConfig::default(),
+            Some(cudaclaw::ramify::RamifyCliAction::Demo) | Some(cudaclaw::ramify::RamifyCliAction::DemoWithConfig(..)) => {
+                let config = match cudaclaw::ramify::parse_ramify_args(&sub_args) {
+                    Some(cudaclaw::ramify::RamifyCliAction::DemoWithConfig(c)) => c,
+                    _ => cudaclaw::ramify::RamifyConfig::default(),
                 };
-                ramify::run_demo(config);
+                cudaclaw::ramify::run_demo(config);
                 return Ok(());
             }
             None => {
-                ramify::print_ramify_help();
+                cudaclaw::ramify::print_ramify_help();
                 return Ok(());
             }
         }
@@ -1233,21 +1211,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let sub_args: Vec<String> = args[1..].to_vec();
 
         if sub_args.iter().any(|a| a == "--help" || a == "-h") {
-            runtime::print_runtime_help();
+            cudaclaw::runtime::print_runtime_help();
             return Ok(());
         }
 
-        match runtime::parse_runtime_args(&sub_args) {
-            Some(runtime::RuntimeCliAction::Demo) => {
-                runtime::run_demo();
+        match cudaclaw::runtime::parse_runtime_args(&sub_args) {
+            Some(cudaclaw::runtime::RuntimeCliAction::Demo) => {
+                cudaclaw::runtime::run_demo();
                 return Ok(());
             }
-            Some(runtime::RuntimeCliAction::Status) => {
-                runtime::show_status();
+            Some(cudaclaw::runtime::RuntimeCliAction::Status) => {
+                cudaclaw::runtime::show_status();
                 return Ok(());
             }
-            Some(runtime::RuntimeCliAction::Export(path)) => {
-                let mut rt = runtime::RamifyRuntime::new(".claw-dna");
+            Some(cudaclaw::runtime::RuntimeCliAction::Export(path)) => {
+                let mut rt = cudaclaw::runtime::RamifyRuntime::new(".claw-dna");
                 rt.compile_all_fibers();
                 match rt.export_report(&path) {
                     Ok(()) => println!("Runtime report exported to {}", path),
@@ -1255,8 +1233,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 return Ok(());
             }
-            Some(runtime::RuntimeCliAction::Help) | None => {
-                runtime::print_runtime_help();
+            Some(cudaclaw::runtime::RuntimeCliAction::Help) | None => {
+                cudaclaw::runtime::print_runtime_help();
                 return Ok(());
             }
         }
@@ -1272,21 +1250,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let sub_args: Vec<String> = args[1..].to_vec();
 
         if sub_args.iter().any(|a| a == "--help" || a == "-h") {
-            spreadsheet_bridge::print_spreadsheet_help();
+            cudaclaw::spreadsheet_bridge::print_spreadsheet_help();
             return Ok(());
         }
 
-        match spreadsheet_bridge::parse_spreadsheet_args(&sub_args) {
-            Some(spreadsheet_bridge::SpreadsheetCliAction::Demo) => {
-                spreadsheet_bridge::run_demo();
+        match cudaclaw::spreadsheet_bridge::parse_spreadsheet_args(&sub_args) {
+            Some(cudaclaw::spreadsheet_bridge::SpreadsheetCliAction::Demo) => {
+                cudaclaw::spreadsheet_bridge::run_demo();
                 return Ok(());
             }
-            Some(spreadsheet_bridge::SpreadsheetCliAction::Status) => {
-                spreadsheet_bridge::show_status();
+            Some(cudaclaw::spreadsheet_bridge::SpreadsheetCliAction::Status) => {
+                cudaclaw::spreadsheet_bridge::show_status();
                 return Ok(());
             }
-            Some(spreadsheet_bridge::SpreadsheetCliAction::Export(path)) => {
-                let mut bridge = spreadsheet_bridge::SpreadsheetBridge::new(16, 16);
+            Some(cudaclaw::spreadsheet_bridge::SpreadsheetCliAction::Export(path)) => {
+                let mut bridge = cudaclaw::spreadsheet_bridge::SpreadsheetBridge::new(16, 16);
                 // Run a few sample operations so the export has data.
                 bridge.on_cell_edit(0, 0, 42.0);
                 bridge.register_formula(1, 0, "=SUM(A1:A16)");
@@ -1297,8 +1275,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
                 return Ok(());
             }
-            Some(spreadsheet_bridge::SpreadsheetCliAction::Help) | None => {
-                spreadsheet_bridge::print_spreadsheet_help();
+            Some(cudaclaw::spreadsheet_bridge::SpreadsheetCliAction::Help) | None => {
+                cudaclaw::spreadsheet_bridge::print_spreadsheet_help();
                 return Ok(());
             }
         }
@@ -1307,32 +1285,32 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args.first().map(|s| s.as_str()) == Some("install") {
         // Handle --help
         if args.iter().any(|a| a == "--help" || a == "-h") {
-            installer::print_installer_help();
+            cudaclaw::installer::print_installer_help();
             return Ok(());
         }
 
         // Handle --list-profiles
         if args.iter().any(|a| a == "--list-profiles") {
-            let config = installer::parse_installer_args(&args)
+            let config = cudaclaw::installer::parse_installer_args(&args)
                 .unwrap_or_default();
-            let inst = installer::Installer::new(config);
+            let inst = cudaclaw::installer::Installer::new(config);
             inst.list_profiles()?;
             return Ok(());
         }
 
         // Handle --show-profile
         if args.iter().any(|a| a == "--show-profile") {
-            let config = installer::parse_installer_args(&args)
+            let config = cudaclaw::installer::parse_installer_args(&args)
                 .unwrap_or_default();
-            let inst = installer::Installer::new(config);
+            let inst = cudaclaw::installer::Installer::new(config);
             inst.show_profile()?;
             return Ok(());
         }
 
         // Run full installer pipeline
-        if let Some(config) = installer::parse_installer_args(&args) {
-            let inst = installer::Installer::new(config);
-            let (profile, path): (installer::role_profile::RoleProfile, std::path::PathBuf) = inst.run().await?;
+        if let Some(config) = cudaclaw::installer::parse_installer_args(&args) {
+            let inst = cudaclaw::installer::Installer::new(config);
+            let (profile, path): (cudaclaw::installer::role_profile::RoleProfile, std::path::PathBuf) = inst.run().await?;
             println!("Installer complete. Profile saved to: {}", path.display());
             println!("Role: {}, Score: {:.1}, P99 RTT: {:.2} µs",
                 profile.role_name, profile.best_score, profile.achieved_p99_rtt_us);
@@ -1487,7 +1465,7 @@ fn run_functional_tests(executor: &mut CudaClawExecutor) -> Result<(), Box<dyn s
 
 #[cfg(feature = "cuda")]
 fn run_agent_dispatcher_demo(
-    command_queue: Arc<Mutex<cust::memory::UnifiedBuffer<cuda_claw::CommandQueueHost>>>
+    command_queue: Arc<Mutex<cust::memory::UnifiedBuffer<cudaclaw::cuda_claw::CommandQueueHost>>>
 ) -> Result<(), Box<dyn std::error::Error>> {
     println!("\n=== AgentDispatcher Demo ===");
     println!("Demonstrating SuperInstance agent management...\n");
@@ -1636,7 +1614,7 @@ fn run_agent_dispatcher_demo(
     println!("\nParsing JSON command:");
     println!("  {}", json_cmd);
 
-    let parsed_op = agent::parse_command(json_cmd)?;
+    let parsed_op = cudaclaw::agent::parse_command(json_cmd)?;
     let result = dispatcher.dispatch_agent_op(parsed_op)?;
     println!("  Result: {}", serde_json::to_string_pretty(&result)?);
 
@@ -1755,7 +1733,7 @@ fn run_spinlock_benchmark() -> Result<(), Box<dyn std::error::Error>> {
         num_commands: 10_000,
         warmup_iterations: 1_000,
         target_latency_ns: 5_000, // 5 microseconds
-        command_type: cuda_claw::CommandType::NoOp,
+        command_type: cudaclaw::cuda_claw::CommandType::NoOp,
         detailed_stats: true,
     };
 
@@ -2009,11 +1987,13 @@ fn run_p99_cell_edit_benchmark() -> Result<(), Box<dyn std::error::Error>> {
             cmd_type: CommandType::SpreadsheetEdit as u32,
             id: (i % u32::MAX as usize) as u32,
             timestamp: i as u64,
-            data_a: rng.gen_range(0.0..1_000_000.0) as f64,
-            data_b: rng.gen_range(0.0..1_000_000.0) as f64,
+            data_a: rng.gen_range(0.0..1_000_000.0),
+            data_b: rng.gen_range(0.0..1_000_000.0),
             result: 0.0,
             batch_data: rng.gen::<u64>(),
-
+            batch_count: 0,
+            _padding: 0,
+            result_code: 0,
         };
 
         // Drain the queue when full (simulate consumer)
@@ -2056,11 +2036,13 @@ fn run_p99_cell_edit_benchmark() -> Result<(), Box<dyn std::error::Error>> {
             cmd_type: CommandType::SpreadsheetEdit as u32,
             id: (i % u32::MAX as usize) as u32,
             timestamp: i as u64,
-            data_a: rng.gen_range(0.0..1_000_000.0) as f64,
-            data_b: rng.gen_range(0.0..1_000_000.0) as f64,
+            data_a: rng.gen_range(0.0..1_000_000.0),
+            data_b: rng.gen_range(0.0..1_000_000.0),
             result: 0.0,
             batch_data: rng.gen::<u64>(),
-
+            batch_count: 0,
+            _padding: 0,
+            result_code: 0,
         };
 
         // Drain queue when full (simulate GPU consumer)

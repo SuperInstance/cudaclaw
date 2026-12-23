@@ -53,25 +53,21 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use crate::dna::{
     DnaKernelSource, DnaMuscleFiber, RamifiedRole,
 };
 use crate::ramify::nvrtc_compiler::{
-    CompileOptions, CompilationResult, NvrtcCompiler,
+    CompileOptions, NvrtcCompiler,
 };
 use crate::constraint_theory::{
-    ConstraintValidator, ConstraintVerdict, OperationContext, VerdictKind,
+    ConstraintValidator, OperationContext, VerdictKind,
     ConstraintDna,
 };
-use crate::gpu_cell_agent::{
-    CellAgent, CellAgentGrid,
-};
-use crate::constraint_theory::geometric_twin::{
-    GeometricTwinMap, TwinNode,
-};
+use crate::gpu_cell_agent::CellAgentGrid;
+use crate::constraint_theory::geometric_twin::GeometricTwinMap;
 
 // ============================================================
 // Compiled Kernel — output of NVRTC compilation
@@ -601,7 +597,7 @@ impl RamifyRuntime {
 
         // Compile via NVRTC.
         let opts = CompileOptions::default().fast_math();
-        let (ptx, compile_ok) = match self.compiler.compile(
+        let (ptx, _compile_ok) = match self.compiler.compile(
             &cuda_source,
             &format!("{}.cu", bridge_id),
             &opts,

@@ -9,3 +9,6 @@ Cargo.lock
 __pycache__/
 *.pyc
 __pycache__/
+# Written by the latency tests
+latency_report.json
+rtt_latency_report.json

@@ -152,19 +152,18 @@ impl SuperInstanceMonitor {
         // ============================================================
         println!("{}┌─ SuperInstance Heat Map ─────────────────────────────────────────┐{}",
             colors::BRIGHT_CYAN, colors::RESET);
-        println!("{}│ {}Update: {}/{} | Uptime: {} | Activity: {:.1}%{}                    {}│{}",
+        println!("{}│ {}Update: {}/{} | Uptime: {} | Activity: {:.1}%{}                    │{}",
             colors::BRIGHT_CYAN, colors::WHITE,
             update_num + 1, self.updates_count + 1, uptime,
             self.calculate_activity(),
-            colors::BRIGHT_CYAN, "", colors::RESET);
+            colors::BRIGHT_CYAN, colors::RESET);
 
         // ============================================================
         // DISPLAY HEAT MAP
         // ============================================================
-        println!("{}│{} {}Heat Map ({}x{}){} {}│{}",
+        println!("{}│{} {}Heat Map ({}x{})   {}│{}",
             colors::BRIGHT_CYAN, colors::RESET, colors::CYAN,
-            self.display_width, self.display_height,
-            "  ", colors::BRIGHT_CYAN, colors::RESET);
+            self.display_width, self.display_height, colors::BRIGHT_CYAN, colors::RESET);
 
         // Generate heat map based on activity
         for row in 0..self.display_height {
@@ -200,28 +199,24 @@ impl SuperInstanceMonitor {
         let active_cells = (self.display_width * self.display_height) as f32 * activity / 100.0;
         let active_cells = active_cells as usize;
 
-        println!("{}│{} {}Statistics{}{} {}│{}",
-            colors::BRIGHT_CYAN, colors::RESET, colors::CYAN,
-            "", "  ", colors::BRIGHT_CYAN, colors::RESET);
-        println!("{}│{}  {}Active Cells: {} {} {}Activity: {:.1}%{} {}Rate: {:.1} Hz{}          {}│{}",
+        println!("{}│{} {}Statistics   {}│{}",
+            colors::BRIGHT_CYAN, colors::RESET, colors::CYAN, colors::BRIGHT_CYAN, colors::RESET);
+        println!("{}│{}  {}Active Cells: {} {} {}Activity: {:.1}%{} Rate: {:.1} Hz          {}│{}",
             colors::BRIGHT_CYAN, colors::RESET, colors::WHITE,
             active_cells,
             colors::CYAN,
             colors::YELLOW,
             activity,
             colors::CYAN,
-            "",
-            10.0, // 10Hz = 100ms interval
-            "",
+            10.0,
             colors::BRIGHT_CYAN, colors::RESET);
 
         // ============================================================
         // DISPLAY LEGEND
         // ============================================================
-        println!("{}│{} {}Legend: {} {}Cold{} -> {}Hot{} {}                              {}│{}",
+        println!("{}│{} {}Legend: {} ░░░Cold{} -> ███Hot {}                              {}│{}",
             colors::BRIGHT_CYAN, colors::RESET, colors::CYAN,
-            colors::BRIGHT_BLUE, "░░░", colors::BRIGHT_RED, "███",
-            "", colors::RESET, colors::BRIGHT_CYAN, colors::RESET);
+            colors::BRIGHT_BLUE, colors::BRIGHT_RED, colors::RESET, colors::BRIGHT_CYAN, colors::RESET);
         println!("{}└────────────────────────────────────────────────────────────────────────┘{}",
             colors::BRIGHT_CYAN, colors::RESET);
 
@@ -234,8 +229,8 @@ impl SuperInstanceMonitor {
     /// Calculate activity level (simulated)
     fn calculate_activity(&self) -> f32 {
         // Create a pulsing activity pattern
-        let pulse = (self.updates_count as f32 * 0.1).sin().abs() * 50.0 + 50.0;
-        pulse
+        
+        (self.updates_count as f32 * 0.1).sin().abs() * 50.0 + 50.0
     }
 
     /// Calculate heat value for a specific cell
@@ -248,9 +243,9 @@ impl SuperInstanceMonitor {
         let random = ((idx * 17 + update_num * 13) % 100) as f32;
 
         // Combine all factors
-        let heat = (wave1 * 0.3 + wave2 * 0.4 + random * 0.3).min(100.0);
+        
 
-        heat
+        (wave1 * 0.3 + wave2 * 0.4 + random * 0.3).min(100.0)
     }
 
     /// Get terminal color for heat value
