@@ -87,9 +87,15 @@ impl AgentPair {
     /// Create a canonical pair (sorted by key).
     pub fn new(a: AgentEndpoint, b: AgentEndpoint) -> Self {
         if a.key() <= b.key() {
-            AgentPair { first: a, second: b }
+            AgentPair {
+                first: a,
+                second: b,
+            }
         } else {
-            AgentPair { first: b, second: a }
+            AgentPair {
+                first: b,
+                second: a,
+            }
         }
     }
 
@@ -189,12 +195,7 @@ impl CommunicationTracker {
     }
 
     /// Record a data transfer between two agents.
-    pub fn record_transfer(
-        &mut self,
-        src: &AgentEndpoint,
-        dst: &AgentEndpoint,
-        bytes: u64,
-    ) {
+    pub fn record_transfer(&mut self, src: &AgentEndpoint, dst: &AgentEndpoint, bytes: u64) {
         let pair = AgentPair::new(src.clone(), dst.clone());
         let key = pair.key();
         let direction_forward = src.key() <= dst.key();
@@ -282,9 +283,7 @@ impl CommunicationTracker {
         self.pair_stats
             .iter()
             .filter(|(_, s)| s.is_hot && s.consecutive_hot_windows >= self.hot_stability_windows)
-            .filter_map(|(key, stats)| {
-                self.pair_info.get(key).map(|pair| (pair, stats))
-            })
+            .filter_map(|(key, stats)| self.pair_info.get(key).map(|pair| (pair, stats)))
             .collect()
     }
 
@@ -292,9 +291,7 @@ impl CommunicationTracker {
     pub fn all_pairs(&self) -> Vec<(&AgentPair, &PairStats)> {
         self.pair_stats
             .iter()
-            .filter_map(|(key, stats)| {
-                self.pair_info.get(key).map(|pair| (pair, stats))
-            })
+            .filter_map(|(key, stats)| self.pair_info.get(key).map(|pair| (pair, stats)))
             .collect()
     }
 }
@@ -566,20 +563,15 @@ impl BridgeManager {
     /// * `shmem_per_sm` — total shared memory per SM in bytes
     /// * `shmem_reserved` — bytes reserved for kernel working sets per SM
     /// * `max_bridges` — maximum simultaneous bridges
-    pub fn new(
-        sm_count: u32,
-        shmem_per_sm: u32,
-        shmem_reserved: u32,
-        max_bridges: usize,
-    ) -> Self {
+    pub fn new(sm_count: u32, shmem_per_sm: u32, shmem_reserved: u32, max_bridges: usize) -> Self {
         BridgeManager {
             bridges: HashMap::new(),
             pair_to_bridge: HashMap::new(),
             shmem_budget: SmSharedMemoryBudget::new(shmem_per_sm, shmem_reserved, sm_count),
             comm_tracker: CommunicationTracker::new(
-                Duration::from_secs(1),  // 1-second measurement window
-                100.0,                    // 100 transfers/sec threshold
-                3,                        // 3 consecutive hot windows
+                Duration::from_secs(1), // 1-second measurement window
+                100.0,                  // 100 transfers/sec threshold
+                3,                      // 3 consecutive hot windows
             ),
             default_config: BridgeConfig::default(),
             max_bridges,
@@ -647,11 +639,7 @@ impl BridgeManager {
             .map(|(p, _)| p.key())
             .collect();
 
-        let active_bridge_keys: Vec<String> = self
-            .pair_to_bridge
-            .keys()
-            .cloned()
-            .collect();
+        let active_bridge_keys: Vec<String> = self.pair_to_bridge.keys().cloned().collect();
 
         for pair_key in &active_bridge_keys {
             if !hot_keys.contains(pair_key) {
@@ -705,7 +693,10 @@ impl BridgeManager {
 
         let sm_index = sm?;
 
-        if !self.shmem_budget.try_allocate(sm_index, bridge.shmem_consumed) {
+        if !self
+            .shmem_budget
+            .try_allocate(sm_index, bridge.shmem_consumed)
+        {
             return None;
         }
 
@@ -718,7 +709,8 @@ impl BridgeManager {
         let bridge_id = bridge.bridge_id.clone();
         let pair_key = pair.key();
 
-        self.pair_to_bridge.insert(pair_key.clone(), bridge_id.clone());
+        self.pair_to_bridge
+            .insert(pair_key.clone(), bridge_id.clone());
         self.bridges.insert(bridge_id.clone(), bridge);
 
         Some(BridgeEvent::Created {
@@ -898,11 +890,7 @@ mod tests {
 
     #[test]
     fn test_communication_tracker_records() {
-        let mut tracker = CommunicationTracker::new(
-            Duration::from_secs(1),
-            10.0,
-            1,
-        );
+        let mut tracker = CommunicationTracker::new(Duration::from_secs(1), 10.0, 1);
         let (a, b) = make_agents();
 
         for _ in 0..100 {
@@ -917,11 +905,7 @@ mod tests {
 
     #[test]
     fn test_hot_pair_detection() {
-        let mut tracker = CommunicationTracker::new(
-            Duration::from_millis(10),
-            5.0,
-            1,
-        );
+        let mut tracker = CommunicationTracker::new(Duration::from_millis(10), 5.0, 1);
         let (a, b) = make_agents();
 
         // Pump transfers.

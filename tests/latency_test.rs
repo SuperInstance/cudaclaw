@@ -8,8 +8,8 @@ use std::time::{Duration, Instant};
 // Test configuration
 const WARMUP_ITERATIONS: usize = 50;
 const TEST_ITERATIONS: usize = 1000;
-const TARGET_LATENCY_US: u64 = 10;  // Target: 10 microseconds
-const TIMEOUT_MS: u64 = 5000;  // 5 second timeout
+const TARGET_LATENCY_US: u64 = 10; // Target: 10 microseconds
+const TIMEOUT_MS: u64 = 5000; // 5 second timeout
 
 // Test result structure
 #[derive(Debug)]
@@ -30,7 +30,7 @@ struct LatencyResult {
 
 // Simulate a cell update operation
 fn simulate_cell_update() -> Duration {
-    let base_latency = 2.0;  // microseconds
+    let base_latency = 2.0; // microseconds
     let jitter = (rand::random::<f64>() - 0.5) * 3.0;
     let total = base_latency + jitter;
     Duration::from_secs_f64(total.max(0.0) / 1_000_000.0)
@@ -51,12 +51,11 @@ fn analyze_latencies(latencies: &[f64]) -> LatencyResult {
     let p99 = sorted[(n * 99) / 100];
     let p999 = sorted[(n * 999) / 1000];
 
-    let variance: f64 = sorted.iter()
-        .map(|&x| (x - mean).powi(2))
-        .sum::<f64>() / n as f64;
+    let variance: f64 = sorted.iter().map(|&x| (x - mean).powi(2)).sum::<f64>() / n as f64;
     let std_dev = variance.sqrt();
 
-    let below_target = sorted.iter()
+    let below_target = sorted
+        .iter()
         .filter(|&&x| x < TARGET_LATENCY_US as f64)
         .count();
     let above_target = n - below_target;
@@ -78,19 +77,28 @@ fn analyze_latencies(latencies: &[f64]) -> LatencyResult {
 }
 
 fn print_latency_results(result: &LatencyResult) {
-    println!("\n=== Latency Analysis ({} samples) ===", result.total_samples);
+    println!(
+        "\n=== Latency Analysis ({} samples) ===",
+        result.total_samples
+    );
     println!("  Min:       {:8.2} us", result.min_us);
     println!("  Max:       {:8.2} us", result.max_us);
     println!("  Mean:      {:8.2} us", result.mean_us);
     println!("  Median:    {:8.2} us", result.median_us);
     println!("  Std Dev:   {:8.2} us", result.std_dev_us);
     println!("  P90:       {:8.2} us", result.p90_us);
-    println!("  P95:       {:8.2} us  (target < {} us)", result.p95_us, TARGET_LATENCY_US);
+    println!(
+        "  P95:       {:8.2} us  (target < {} us)",
+        result.p95_us, TARGET_LATENCY_US
+    );
     println!("  P99:       {:8.2} us", result.p99_us);
     println!("  P99.9:     {:8.2} us", result.p999_us);
-    println!("  Below target: {} / {} ({:.1}%)",
-        result.below_target, result.total_samples,
-        (result.below_target as f64 / result.total_samples as f64) * 100.0);
+    println!(
+        "  Below target: {} / {} ({:.1}%)",
+        result.below_target,
+        result.total_samples,
+        (result.below_target as f64 / result.total_samples as f64) * 100.0
+    );
 
     if result.p95_us < TARGET_LATENCY_US as f64 {
         println!("  EXCELLENT - P95 latency meets target!");
@@ -106,19 +114,21 @@ fn generate_optimization_recommendations(result: &LatencyResult) -> Vec<String> 
 
     if result.p99_us > result.p95_us * 2.0 {
         recommendations.push(
-            "High tail latency detected. Consider reducing contention or improving cache locality.".to_string()
+            "High tail latency detected. Consider reducing contention or improving cache locality."
+                .to_string(),
         );
     }
 
     if result.std_dev_us > result.mean_us * 0.3 {
         recommendations.push(
-            "High variance detected. Consider more consistent polling intervals.".to_string()
+            "High variance detected. Consider more consistent polling intervals.".to_string(),
         );
     }
 
     if (result.below_target as f64) / (result.total_samples as f64) < 0.5 {
         recommendations.push(
-            "Less than 50% of samples meet target. Consider optimizing the critical path.".to_string()
+            "Less than 50% of samples meet target. Consider optimizing the critical path."
+                .to_string(),
         );
     }
 
@@ -130,8 +140,11 @@ fn generate_optimization_recommendations(result: &LatencyResult) -> Vec<String> 
     }
 
     recommendations.push("Ensure unified memory is pinned for optimal GPU access".to_string());
-    recommendations.push("Consider using CUDA streams to overlap memory transfers with computation".to_string());
-    recommendations.push("Profile GPU kernel to identify bottlenecks in the critical path".to_string());
+    recommendations.push(
+        "Consider using CUDA streams to overlap memory transfers with computation".to_string(),
+    );
+    recommendations
+        .push("Profile GPU kernel to identify bottlenecks in the critical path".to_string());
 
     recommendations
 }
@@ -168,8 +181,7 @@ mod latency_tests {
         println!("\n=== Cell Update Latency Test ===");
         println!("Target latency: < {} us\n", TARGET_LATENCY_US);
 
-        let latencies = measure_cell_update_latencies()
-            .expect("Failed to measure latencies");
+        let latencies = measure_cell_update_latencies().expect("Failed to measure latencies");
 
         let result = analyze_latencies(&latencies);
         print_latency_results(&result);
@@ -177,7 +189,8 @@ mod latency_tests {
         assert!(
             result.p95_us < TARGET_LATENCY_US as f64 * 2.0,
             "P95 latency ({:.2} us) exceeds 2x target ({} us)",
-            result.p95_us, TARGET_LATENCY_US
+            result.p95_us,
+            TARGET_LATENCY_US
         );
 
         assert!(
@@ -261,14 +274,23 @@ mod benchmarks {
             operations += 1;
 
             if operations % 1000 == 0 {
-                print!("\r  Operations: {} | Avg latency: {:.2} us",
-                    operations, total_latency / operations as f64);
+                print!(
+                    "\r  Operations: {} | Avg latency: {:.2} us",
+                    operations,
+                    total_latency / operations as f64
+                );
                 use std::io::Write;
                 std::io::stdout().flush().unwrap();
             }
         }
 
-        println!("\n\nThroughput: {} ops/sec", operations as f64 / duration.as_secs_f64());
-        println!("Average latency: {:.2} us", total_latency / operations as f64);
+        println!(
+            "\n\nThroughput: {} ops/sec",
+            operations as f64 / duration.as_secs_f64()
+        );
+        println!(
+            "Average latency: {:.2} us",
+            total_latency / operations as f64
+        );
     }
 }

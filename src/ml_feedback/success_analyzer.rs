@@ -173,7 +173,11 @@ impl SuccessAnalyzer {
 
         // Resource averages.
         let avg_regs = entries.iter().map(|e| e.registers_used as f64).sum::<f64>() / n as f64;
-        let avg_shmem = entries.iter().map(|e| e.shared_memory_used as f64).sum::<f64>() / n as f64;
+        let avg_shmem = entries
+            .iter()
+            .map(|e| e.shared_memory_used as f64)
+            .sum::<f64>()
+            / n as f64;
         let avg_coal = entries.iter().map(|e| e.coalescing_ratio).sum::<f64>() / n as f64;
         let avg_occ = entries.iter().map(|e| e.warp_occupancy).sum::<f64>() / n as f64;
 
@@ -229,7 +233,10 @@ impl SuccessAnalyzer {
         }
 
         // ── P99 latency ceiling ──
-        let worst_p99 = reports.iter().map(|r| r.p99_latency_us).fold(0.0f64, f64::max);
+        let worst_p99 = reports
+            .iter()
+            .map(|r| r.p99_latency_us)
+            .fold(0.0f64, f64::max);
         let best_p99 = reports
             .iter()
             .map(|r| r.p99_latency_us)
@@ -252,7 +259,10 @@ impl SuccessAnalyzer {
                         reason: format!(
                             "Fibers {:?} exceed P99 ceiling of {:.1}µs (worst: {:.1}µs). \
                              Relaxing to {:.1}µs.",
-                            violators, ceiling, worst_p99, worst_p99 * 1.2
+                            violators,
+                            ceiling,
+                            worst_p99,
+                            worst_p99 * 1.2
                         ),
                         confidence: 0.7,
                         source_fibers: violators,
@@ -308,8 +318,10 @@ impl SuccessAnalyzer {
         }
 
         // ── Warp occupancy ──
-        let low_occ_fibers: Vec<&FiberReport> =
-            reports.iter().filter(|r| r.avg_warp_occupancy < 0.25).collect();
+        let low_occ_fibers: Vec<&FiberReport> = reports
+            .iter()
+            .filter(|r| r.avg_warp_occupancy < 0.25)
+            .collect();
         if !low_occ_fibers.is_empty() {
             recs.push(MutationRecommendation {
                 constraint_id: "efficiency.min_warp_occupancy".into(),
@@ -318,15 +330,24 @@ impl SuccessAnalyzer {
                 reason: format!(
                     "Fibers {:?} have very low warp occupancy (<25%). \
                      Relaxing floor to accommodate specialized kernels.",
-                    low_occ_fibers.iter().map(|r| &r.fiber_type).collect::<Vec<_>>()
+                    low_occ_fibers
+                        .iter()
+                        .map(|r| &r.fiber_type)
+                        .collect::<Vec<_>>()
                 ),
                 confidence: 0.5,
-                source_fibers: low_occ_fibers.iter().map(|r| r.fiber_type.clone()).collect(),
+                source_fibers: low_occ_fibers
+                    .iter()
+                    .map(|r| r.fiber_type.clone())
+                    .collect(),
             });
         }
 
         // ── Register budget ──
-        let max_regs = reports.iter().map(|r| r.avg_registers).fold(0.0f64, f64::max);
+        let max_regs = reports
+            .iter()
+            .map(|r| r.avg_registers)
+            .fold(0.0f64, f64::max);
         if let Some(constraint) = self.dna.get("resource.register_budget") {
             if let ConstraintValue::IntMax(budget) = &constraint.value {
                 if max_regs < (*budget as f64) * 0.3 {
@@ -358,8 +379,8 @@ impl SuccessAnalyzer {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::execution_log::{ExecutionEntry, ExecutionLog};
+    use super::*;
 
     fn make_entry(fiber: &str, latency: f64, success: bool) -> ExecutionEntry {
         ExecutionEntry {
@@ -423,10 +444,10 @@ mod tests {
         let analyzer = SuccessAnalyzer::new(dna);
         let report = analyzer.analyze(&log);
 
-        let tighten = report
-            .recommendations
-            .iter()
-            .find(|r| matches!(r.action, MutationAction::Tighten) && r.constraint_id == "latency.p99_rtt_ceiling");
+        let tighten = report.recommendations.iter().find(|r| {
+            matches!(r.action, MutationAction::Tighten)
+                && r.constraint_id == "latency.p99_rtt_ceiling"
+        });
         assert!(tighten.is_some());
     }
 

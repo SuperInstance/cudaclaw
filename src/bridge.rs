@@ -29,11 +29,11 @@
 //
 // ============================================================
 
-use cust::memory::{UnifiedBuffer, UnifiedPointer};
 use cust::error::CudaResult;
-use std::ptr;
-use std::mem;
+use cust::memory::{UnifiedBuffer, UnifiedPointer};
 use std::fmt;
+use std::mem;
+use std::ptr;
 
 // ============================================================
 // GpuBridge - Unified Memory Allocator
@@ -126,7 +126,10 @@ impl<T: cust::memory::DeviceCopy> GpuBridge<T> {
         }
         if size > 1024 * 1024 * 1024 {
             // Warn about large allocations (>1GB)
-            eprintln!("Warning: Allocating large Unified Memory region: {} bytes", size);
+            eprintln!(
+                "Warning: Allocating large Unified Memory region: {} bytes",
+                size
+            );
         }
 
         // Create zeroed instance of T
@@ -142,10 +145,7 @@ impl<T: cust::memory::DeviceCopy> GpuBridge<T> {
         // Cache device pointer for fast access
         let device_ptr = buffer.as_device_ptr();
 
-        Ok(GpuBridge {
-            buffer,
-            device_ptr,
-        })
+        Ok(GpuBridge { buffer, device_ptr })
     }
 
     /// Initialize with a specific value (instead of Default)
@@ -174,10 +174,7 @@ impl<T: cust::memory::DeviceCopy> GpuBridge<T> {
         let buffer = UnifiedBuffer::new(&data)?;
         let device_ptr = buffer.as_device_ptr();
 
-        Ok(GpuBridge {
-            buffer,
-            device_ptr,
-        })
+        Ok(GpuBridge { buffer, device_ptr })
     }
 
     /// Initialize with multiple instances (array allocation)
@@ -202,10 +199,7 @@ impl<T: cust::memory::DeviceCopy> GpuBridge<T> {
         let buffer = UnifiedBuffer::new(&data[0])?;
         let device_ptr = buffer.as_device_ptr();
 
-        Ok(GpuBridge {
-            buffer,
-            device_ptr,
-        })
+        Ok(GpuBridge { buffer, device_ptr })
     }
 
     /// ============================================================
@@ -449,9 +443,7 @@ where
 /// let queue_data = CommandQueueHost::default();
 /// let (bridge, ptr) = allocate_unified_with_value(&queue_data)?;
 /// ```
-pub fn allocate_unified_with_value<T>(
-    data: &T,
-) -> CudaResult<(GpuBridge<T>, *mut T)>
+pub fn allocate_unified_with_value<T>(data: &T) -> CudaResult<(GpuBridge<T>, *mut T)>
 where
     T: Clone,
 {
@@ -730,7 +722,7 @@ impl<T> LockFreeSPSC<T> {
             if head >= tail {
                 head - tail
             } else {
-                1024 - tail + head  // Wrapped around
+                1024 - tail + head // Wrapped around
             }
         }
     }

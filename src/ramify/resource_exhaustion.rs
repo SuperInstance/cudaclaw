@@ -38,7 +38,9 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-fn instant_now() -> Instant { Instant::now() }
+fn instant_now() -> Instant {
+    Instant::now()
+}
 
 // ============================================================
 // GPU Resource Model
@@ -410,12 +412,8 @@ impl ResourceExhaustionManager {
                 .collect();
 
             // Sort by priority ascending — prune low-priority agents first.
-            agents_on_sm.sort_by_key(|id| {
-                self.agent_usage
-                    .get(id)
-                    .map(|a| a.priority)
-                    .unwrap_or(50)
-            });
+            agents_on_sm
+                .sort_by_key(|id| self.agent_usage.get(id).map(|a| a.priority).unwrap_or(50));
 
             for agent_id in &agents_on_sm {
                 let action = self.decide_action(agent_id, snapshot);
@@ -459,16 +457,18 @@ impl ResourceExhaustionManager {
         // Copy values from immutable borrow up front to avoid borrow conflicts.
         let (block_size, priority, registers_used, shared_memory_used, blocks_on_sm) =
             match self.agent_usage.get(agent_id) {
-                Some(u) => (u.block_size, u.priority, u.registers_used, u.shared_memory_used, u.blocks_on_sm),
+                Some(u) => (
+                    u.block_size,
+                    u.priority,
+                    u.registers_used,
+                    u.shared_memory_used,
+                    u.blocks_on_sm,
+                ),
                 None => return ExhaustionAction::NoAction,
             };
 
         // Check if agent has been pruned too many times this epoch.
-        let prune_count = self
-            .epoch_prune_counts
-            .get(agent_id)
-            .copied()
-            .unwrap_or(0);
+        let prune_count = self.epoch_prune_counts.get(agent_id).copied().unwrap_or(0);
 
         // STRATEGY 1: Prune — reduce block size.
         // Applicable when register or shared memory utilization is high.
@@ -480,7 +480,10 @@ impl ResourceExhaustionManager {
             let new_block_size = (block_size / 2).max(self.thresholds.min_block_size);
             let new_priority = priority.saturating_sub(10);
 
-            *self.epoch_prune_counts.entry(agent_id.to_string()).or_insert(0) += 1;
+            *self
+                .epoch_prune_counts
+                .entry(agent_id.to_string())
+                .or_insert(0) += 1;
 
             // Apply the prune.
             if let Some(u) = self.agent_usage.get_mut(agent_id) {
@@ -602,7 +605,10 @@ impl ResourceExhaustionManager {
         let avg_nutrient = if self.sm_snapshots.is_empty() {
             1.0
         } else {
-            self.sm_snapshots.values().map(|s| s.nutrient_score).sum::<f64>()
+            self.sm_snapshots
+                .values()
+                .map(|s| s.nutrient_score)
+                .sum::<f64>()
                 / self.sm_snapshots.len() as f64
         };
 
@@ -840,7 +846,9 @@ mod tests {
         let actions = manager.evaluate();
 
         // Should recommend pruning the greedy agent.
-        let has_prune = actions.iter().any(|a| matches!(a, ExhaustionAction::Prune { .. }));
+        let has_prune = actions
+            .iter()
+            .any(|a| matches!(a, ExhaustionAction::Prune { .. }));
         assert!(has_prune, "Should recommend pruning: {:?}", actions);
     }
 
@@ -861,7 +869,9 @@ mod tests {
         let actions = manager.evaluate();
 
         // Should recommend branching to another SM.
-        let has_branch = actions.iter().any(|a| matches!(a, ExhaustionAction::Branch { .. }));
+        let has_branch = actions
+            .iter()
+            .any(|a| matches!(a, ExhaustionAction::Branch { .. }));
         assert!(has_branch, "Should recommend branching: {:?}", actions);
     }
 
@@ -886,7 +896,10 @@ mod tests {
             .collect();
 
         assert!(
-            non_harvest.is_empty() || non_harvest.iter().all(|a| matches!(a, ExhaustionAction::NoAction)),
+            non_harvest.is_empty()
+                || non_harvest
+                    .iter()
+                    .all(|a| matches!(a, ExhaustionAction::NoAction)),
             "Healthy SM should not trigger prune/branch/throttle: {:?}",
             non_harvest
         );

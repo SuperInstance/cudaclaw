@@ -212,9 +212,7 @@ pub enum AgentOperation {
         node_id: u32,
     },
     /// Get a cell value
-    GetCell {
-        cell: CellRef,
-    },
+    GetCell { cell: CellRef },
     /// Add two cells
     AddCells {
         a: CellRef,
@@ -262,16 +260,24 @@ impl AgentOperation {
                 }
             }
             AgentOperation::AddCells { a, b, result } => {
-                if a.row >= 65536 || a.col >= 65536 ||
-                   b.row >= 65536 || b.col >= 65536 ||
-                   result.row >= 65536 || result.col >= 65536 {
+                if a.row >= 65536
+                    || a.col >= 65536
+                    || b.row >= 65536
+                    || b.col >= 65536
+                    || result.row >= 65536
+                    || result.col >= 65536
+                {
                     return Err("Cell coordinates out of bounds".to_string());
                 }
             }
             AgentOperation::MultiplyCells { a, b, result } => {
-                if a.row >= 65536 || a.col >= 65536 ||
-                   b.row >= 65536 || b.col >= 65536 ||
-                   result.row >= 65536 || result.col >= 65536 {
+                if a.row >= 65536
+                    || a.col >= 65536
+                    || b.row >= 65536
+                    || b.col >= 65536
+                    || result.row >= 65536
+                    || result.col >= 65536
+                {
                     return Err("Cell coordinates out of bounds".to_string());
                 }
             }
@@ -301,7 +307,11 @@ impl AgentOperation {
                     }
                 }
             }
-            AgentOperation::AgentOp { agent_id, operation, .. } => {
+            AgentOperation::AgentOp {
+                agent_id,
+                operation,
+                ..
+            } => {
                 if agent_id.is_empty() {
                     return Err("Agent ID cannot be empty".to_string());
                 }
@@ -320,7 +330,7 @@ impl AgentOperation {
 
 pub struct AgentDispatcher {
     /// Pool of active SuperInstance agents
-    pub agents: HashMap<String, SuperInstance>,  // Made public for external access
+    pub agents: HashMap<String, SuperInstance>, // Made public for external access
     /// CRDT spreadsheet state (shared with GPU via Unified Memory)
     crdt_grid: CrdtGrid,
     /// Command queue for GPU communication
@@ -384,7 +394,10 @@ impl AgentDispatcher {
     }
 
     /// Dispatch an agent operation to the GPU
-    pub fn dispatch_agent_op(&mut self, operation: AgentOperation) -> Result<serde_json::Value, String> {
+    pub fn dispatch_agent_op(
+        &mut self,
+        operation: AgentOperation,
+    ) -> Result<serde_json::Value, String> {
         // Validate the operation
         operation.validate()?;
 
@@ -393,7 +406,12 @@ impl AgentDispatcher {
 
         // Process the operation
         match operation {
-            AgentOperation::SetCell { cell, value, timestamp: op_ts, node_id } => {
+            AgentOperation::SetCell {
+                cell,
+                value,
+                timestamp: op_ts,
+                node_id,
+            } => {
                 self.set_cell(cell.row, cell.col, value, op_ts, node_id)?;
                 Ok(serde_json::json!({
                     "status": "success",
@@ -448,9 +466,14 @@ impl AgentDispatcher {
                 }))
             }
 
-            AgentOperation::ApplyFormula { inputs, output, formula } => {
+            AgentOperation::ApplyFormula {
+                inputs,
+                output,
+                formula,
+            } => {
                 // For now, just implement a simple sum formula
-                let sum: f64 = inputs.iter()
+                let sum: f64 = inputs
+                    .iter()
                     .map(|cell| self.crdt_grid.get_cell(cell.row, cell.col).value)
                     .sum();
 
@@ -465,7 +488,11 @@ impl AgentDispatcher {
                 }))
             }
 
-            AgentOperation::BatchUpdate { updates, timestamp: op_ts, node_id } => {
+            AgentOperation::BatchUpdate {
+                updates,
+                timestamp: op_ts,
+                node_id,
+            } => {
                 let mut results = Vec::new();
                 for (cell, value) in updates {
                     self.set_cell(cell.row, cell.col, value, op_ts, node_id)?;
@@ -484,7 +511,11 @@ impl AgentDispatcher {
                 }))
             }
 
-            AgentOperation::AgentOp { agent_id, operation, params } => {
+            AgentOperation::AgentOp {
+                agent_id,
+                operation,
+                params,
+            } => {
                 // Update agent activity
                 if let Some(agent) = self.get_agent_mut(&agent_id) {
                     agent.touch();
@@ -506,7 +537,14 @@ impl AgentDispatcher {
     }
 
     /// Set a cell value in the CRDT grid
-    fn set_cell(&mut self, row: u32, col: u32, value: f64, timestamp: u64, node_id: u32) -> Result<(), String> {
+    fn set_cell(
+        &mut self,
+        row: u32,
+        col: u32,
+        value: f64,
+        timestamp: u64,
+        node_id: u32,
+    ) -> Result<(), String> {
         if !self.crdt_grid.is_valid(row, col) {
             return Err(format!("Invalid cell coordinates: ({}, {})", row, col));
         }
@@ -557,7 +595,9 @@ impl AgentDispatcher {
 
     /// Submit a command to the GPU queue
     fn submit_to_queue(&self, cmd: Command) -> Result<(), String> {
-        let queue = self.command_queue.lock()
+        let queue = self
+            .command_queue
+            .lock()
             .map_err(|e| format!("Failed to lock queue: {}", e))?;
 
         // In a real implementation, this would write to the unified memory queue
@@ -605,12 +645,10 @@ pub struct DispatcherStats {
 
 /// Parse a JSON command string into an AgentOperation
 pub fn parse_command(json_str: &str) -> Result<AgentOperation, String> {
-    serde_json::from_str(json_str)
-        .map_err(|e| format!("Failed to parse command: {}", e))
+    serde_json::from_str(json_str).map_err(|e| format!("Failed to parse command: {}", e))
 }
 
 /// Serialize an AgentOperation to JSON
 pub fn serialize_command(op: &AgentOperation) -> Result<String, String> {
-    serde_json::to_string_pretty(op)
-        .map_err(|e| format!("Failed to serialize command: {}", e))
+    serde_json::to_string_pretty(op).map_err(|e| format!("Failed to serialize command: {}", e))
 }

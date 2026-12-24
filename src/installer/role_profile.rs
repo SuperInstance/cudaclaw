@@ -1,5 +1,5 @@
-use serde::{Deserialize, Serialize};
 use crate::installer::hardware_probe::HardwareProfile;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RoleProfile {
@@ -33,7 +33,11 @@ pub struct HardwareFingerprint {
 impl HardwareFingerprint {
     pub fn from_profile(profile: &HardwareProfile) -> Self {
         Self {
-            short_id: format!("sm{}{}", profile.compute_capability.replace('.', ""), if true { "_sim" } else { "" }),
+            short_id: format!(
+                "sm{}{}",
+                profile.compute_capability.replace('.', ""),
+                if true { "_sim" } else { "" }
+            ),
             was_simulated: true,
             gpu_name: profile.gpu_name.clone(),
             compute_capability: profile.compute_capability.clone(),
@@ -50,7 +54,11 @@ impl ProfileManager {
         Self
     }
 
-    pub fn find_matching_profile(&self, _role_name: &str, _hardware_profile: &HardwareProfile) -> Option<RoleProfile> {
+    pub fn find_matching_profile(
+        &self,
+        _role_name: &str,
+        _hardware_profile: &HardwareProfile,
+    ) -> Option<RoleProfile> {
         None
     }
 

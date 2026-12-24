@@ -1,12 +1,12 @@
-pub mod llm;
-pub mod simulation;
 pub mod hardware_probe;
+pub mod llm;
 pub mod role_profile;
+pub mod simulation;
 
 use serde::{Deserialize, Serialize};
 use std::fs;
 
-use crate::installer::hardware_probe::{HardwareProber};
+use crate::installer::hardware_probe::HardwareProber;
 use crate::installer::llm::LlmClient;
 use crate::installer::role_profile::{ProfileManager, RoleProfile};
 
@@ -32,8 +32,14 @@ impl Installer {
         Self { config }
     }
 
-    pub async fn run(&self) -> Result<(RoleProfile, std::path::PathBuf), Box<dyn std::error::Error>> {
-        let task_description = self.config.role_name.as_deref().unwrap_or("Persistent Spreadsheet Recalculation");
+    pub async fn run(
+        &self,
+    ) -> Result<(RoleProfile, std::path::PathBuf), Box<dyn std::error::Error>> {
+        let task_description = self
+            .config
+            .role_name
+            .as_deref()
+            .unwrap_or("Persistent Spreadsheet Recalculation");
 
         let role_profile = bootstrap_hardware(task_description).await?;
 
@@ -68,55 +74,59 @@ pub async fn bootstrap_hardware(
 
     let profile_manager = ProfileManager::new(std::env::current_dir()?.as_path());
 
-    let role_profile = match profile_manager.find_matching_profile("cudaclaw_role", &hardware_profile) {
-        Some(profile) => {
-            println!("Found matching profile: {}", profile.hardware_fingerprint.short_id);
-            profile
-        }
-        None => {
-            println!("No matching profile found. Triggering LLM-Optimization loop...");
+    let role_profile =
+        match profile_manager.find_matching_profile("cudaclaw_role", &hardware_profile) {
+            Some(profile) => {
+                println!(
+                    "Found matching profile: {}",
+                    profile.hardware_fingerprint.short_id
+                );
+                profile
+            }
+            None => {
+                println!("No matching profile found. Triggering LLM-Optimization loop...");
 
-            let llm_client = LlmClient::new()?;
-            let optimized_params = simulation::narrowing_loop(
-                &llm_client, 
-                &hardware_profile, 
-                task_description
-            ).await?;
+                let llm_client = LlmClient::new()?;
+                let optimized_params =
+                    simulation::narrowing_loop(&llm_client, &hardware_profile, task_description)
+                        .await?;
 
-            let muscle_fibers = MuscleFibers {
-                block_size: optimized_params.block_size,
-                warps_per_block: optimized_params.warps_per_block,
-                unroll_factor: optimized_params.unroll_factor,
-            };
+                let muscle_fibers = MuscleFibers {
+                    block_size: optimized_params.block_size,
+                    warps_per_block: optimized_params.warps_per_block,
+                    unroll_factor: optimized_params.unroll_factor,
+                };
 
-            let role_profile = RoleProfile {
-                version: 1,
-                role_name: "cudaclaw_role".to_string(),
-                hardware_fingerprint: role_profile::HardwareFingerprint::from_profile(&hardware_profile),
-                configuration: Default::default(),
-                simulation_results: vec![],
-                best_score: 0.0,
-                meets_p99_target: false,
-                achieved_p99_rtt_us: 0.0,
-                achieved_throughput_cmds_per_sec: 0.0,
-                provenance: Default::default(),
-                role_context: Default::default(),
-                created_at: 0,
-                last_validated: 0,
-                load_count: 0,
-                muscle_fibers,
-            };
+                let role_profile = RoleProfile {
+                    version: 1,
+                    role_name: "cudaclaw_role".to_string(),
+                    hardware_fingerprint: role_profile::HardwareFingerprint::from_profile(
+                        &hardware_profile,
+                    ),
+                    configuration: Default::default(),
+                    simulation_results: vec![],
+                    best_score: 0.0,
+                    meets_p99_target: false,
+                    achieved_p99_rtt_us: 0.0,
+                    achieved_throughput_cmds_per_sec: 0.0,
+                    provenance: Default::default(),
+                    role_context: Default::default(),
+                    created_at: 0,
+                    last_validated: 0,
+                    load_count: 0,
+                    muscle_fibers,
+                };
 
-            // Save the new profile
-            profile_manager.save_profile(&role_profile)?;
+                // Save the new profile
+                profile_manager.save_profile(&role_profile)?;
 
-            // Output the Role Profile
-            let role_profile_json = serde_json::to_string_pretty(&role_profile)?;
-            println!("\nRole Profile:\n{}", role_profile_json);
+                // Output the Role Profile
+                let role_profile_json = serde_json::to_string_pretty(&role_profile)?;
+                println!("\nRole Profile:\n{}", role_profile_json);
 
-            role_profile
-        }
-    };
+                role_profile
+            }
+        };
 
     // Serialize the final constants to .claw-dna
     let claw_dna_content = serde_json::to_string_pretty(&role_profile.muscle_fibers)?;

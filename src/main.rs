@@ -1,6 +1,6 @@
-use cudaclaw::cuda_claw::{CommandQueueHost, Command, CommandType};
 #[cfg(feature = "cuda")]
 use cudaclaw::cuda_claw::CudaClawExecutor;
+use cudaclaw::cuda_claw::{Command, CommandQueueHost, CommandType};
 
 // Terminal color codes for output
 #[cfg(feature = "cuda")]
@@ -19,21 +19,26 @@ mod colors {
 }
 
 #[cfg(feature = "cuda")]
-use std::sync::{Arc, Mutex};
-#[cfg(feature = "cuda")]
-use std::time::Duration;
-#[cfg(feature = "cuda")]
 use cudaclaw::agent::{AgentDispatcher, AgentOperation, AgentType, CellRef, SuperInstance};
 #[cfg(feature = "cuda")]
-use cudaclaw::alignment::{assert_alignment, verify_alignment, KernelConfig, KernelLifecycleManager, print_alignment_report};
+use cudaclaw::alignment::{
+    assert_alignment, print_alignment_report, verify_alignment, KernelConfig,
+    KernelLifecycleManager,
+};
 #[cfg(feature = "cuda")]
-use cudaclaw::bridge::{GpuBridge, allocate_command_queue};
+use cudaclaw::bridge::{allocate_command_queue, GpuBridge};
 #[cfg(feature = "cuda")]
-use cudaclaw::dispatcher::{GpuDispatcher, create_add_command, create_add_batch, calculate_batch_stats};
+use cudaclaw::dispatcher::{
+    calculate_batch_stats, create_add_batch, create_add_command, GpuDispatcher,
+};
 use cudaclaw::gpu_metrics::{GpuMetricsCollector, HighResolutionTimer, LatencyStats};
 use cudaclaw::lock_free_queue::LockFreeCommandQueue;
 #[cfg(feature = "cuda")]
-use cudaclaw::volatile_dispatcher::{VolatileDispatcher, RoundTripBenchmark};
+use cudaclaw::volatile_dispatcher::{RoundTripBenchmark, VolatileDispatcher};
+#[cfg(feature = "cuda")]
+use std::sync::{Arc, Mutex};
+#[cfg(feature = "cuda")]
+use std::time::Duration;
 
 #[cfg(feature = "cuda")]
 fn run_persistent_worker_demo() -> Result<(), Box<dyn std::error::Error>> {
@@ -42,7 +47,8 @@ fn run_persistent_worker_demo() -> Result<(), Box<dyn std::error::Error>> {
 
     // Create executor with persistent worker variant
     println!("Initializing CudaClaw executor with PersistentWorker variant...");
-    let mut executor = CudaClawExecutor::with_variant(cudaclaw::cuda_claw::KernelVariant::PersistentWorker)?;
+    let mut executor =
+        CudaClawExecutor::with_variant(cudaclaw::cuda_claw::KernelVariant::PersistentWorker)?;
 
     executor.init_queue()?;
     executor.start()?;
@@ -52,17 +58,23 @@ fn run_persistent_worker_demo() -> Result<(), Box<dyn std::error::Error>> {
     // Submit multiple commands to test parallel processing
     println!("Submitting batch of commands for parallel processing...");
     let test_commands = vec![
-        (1.0, 2.0),   // 1 + 2 = 3
-        (10.0, 20.0), // 10 + 20 = 30
-        (5.5, 4.5),   // 5.5 + 4.5 = 10
+        (1.0, 2.0),     // 1 + 2 = 3
+        (10.0, 20.0),   // 10 + 20 = 30
+        (5.5, 4.5),     // 5.5 + 4.5 = 10
         (100.0, 200.0), // 100 + 200 = 300
-        (2.5, 3.5),   // 2.5 + 3.5 = 6
+        (2.5, 3.5),     // 2.5 + 3.5 = 6
     ];
 
     for (i, (a, b)) in test_commands.iter().enumerate() {
         let (latency, result) = executor.execute_add(*a, *b)?;
-        println!("  Command {}: {:.1} + {:.1} = {:.1} ({:?})",
-            i + 1, a, b, result, latency);
+        println!(
+            "  Command {}: {:.1} + {:.1} = {:.1} ({:?})",
+            i + 1,
+            a,
+            b,
+            result,
+            latency
+        );
     }
 
     // Get worker statistics
@@ -81,7 +93,10 @@ fn run_persistent_worker_demo() -> Result<(), Box<dyn std::error::Error>> {
     let warp_metrics = executor.measure_warp_metrics()?;
     println!("  Utilization: {}%", warp_metrics.utilization_percent);
     println!("  Commands processed: {}", warp_metrics.commands_processed);
-    println!("  Consecutive commands: {}", warp_metrics.consecutive_commands);
+    println!(
+        "  Consecutive commands: {}",
+        warp_metrics.consecutive_commands
+    );
     println!("  Consecutive idle: {}", warp_metrics.consecutive_idle);
 
     // Calculate efficiency
@@ -197,7 +212,7 @@ fn run_alignment_verification() -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(feature = "cuda")]
 fn run_long_running_kernel_demo(
-    command_queue: Arc<Mutex<cust::memory::UnifiedBuffer<cudaclaw::cuda_claw::CommandQueueHost>>>
+    command_queue: Arc<Mutex<cust::memory::UnifiedBuffer<cudaclaw::cuda_claw::CommandQueueHost>>>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     println!("\n=== Long-Running Kernel Demo ===");
     println!("Demonstrating kernel health monitoring and lifecycle management...\n");
@@ -208,7 +223,10 @@ fn run_long_running_kernel_demo(
     let mut lifecycle_manager = KernelLifecycleManager::new(command_queue, config);
 
     println!("Configuration:");
-    println!("  Max execution time: {:?}", lifecycle_manager.health_metrics().unwrap().uptime);
+    println!(
+        "  Max execution time: {:?}",
+        lifecycle_manager.health_metrics().unwrap().uptime
+    );
     println!("  Health check interval: 1000 ms");
     println!("  Watchdog timeout: 30 sec");
     println!("  Auto-restart: enabled\n");
@@ -249,7 +267,7 @@ fn run_long_running_kernel_demo(
 
 #[cfg(feature = "cuda")]
 fn run_gpu_dispatcher_demo(
-    command_queue: Arc<Mutex<cust::memory::UnifiedBuffer<cudaclaw::cuda_claw::CommandQueueHost>>>
+    command_queue: Arc<Mutex<cust::memory::UnifiedBuffer<cudaclaw::cuda_claw::CommandQueueHost>>>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     println!("\n=== GPU Dispatcher Demo ===");
     println!("Demonstrating high-performance command dispatch...\n");
@@ -295,7 +313,10 @@ fn run_gpu_dispatcher_demo(
     let batch_latency = start.elapsed();
 
     println!("  Batch completed in: {:?}", batch_latency);
-    println!("  Throughput: {:.2} commands/ms", pairs.len() as f64 / batch_latency.as_millis() as f64);
+    println!(
+        "  Throughput: {:.2} commands/ms",
+        pairs.len() as f64 / batch_latency.as_millis() as f64
+    );
 
     // Calculate batch statistics
     let (success_rate, avg_latency, max_latency) = calculate_batch_stats(&results);
@@ -383,7 +404,10 @@ fn run_lock_free_queue_demo() -> Result<(), Box<dyn std::error::Error>> {
     {
         let queue_mut = &mut *queue;
         let success = LockFreeCommandQueue::push_command(queue_mut, cmd1);
-        println!("   Push result: {}", if success { "SUCCESS" } else { "FAILED" });
+        println!(
+            "   Push result: {}",
+            if success { "SUCCESS" } else { "FAILED" }
+        );
     }
 
     // Verify queue state
@@ -418,7 +442,11 @@ fn run_lock_free_queue_demo() -> Result<(), Box<dyn std::error::Error>> {
     {
         let queue_mut = &mut *queue;
         let pushed = LockFreeCommandQueue::push_commands_batch(queue_mut, &batch_commands);
-        println!("   Successfully pushed: {} / {} commands", pushed, batch_commands.len());
+        println!(
+            "   Successfully pushed: {} / {} commands",
+            pushed,
+            batch_commands.len()
+        );
     }
 
     // Verify queue state
@@ -440,7 +468,11 @@ fn run_lock_free_queue_demo() -> Result<(), Box<dyn std::error::Error>> {
         let is_full = LockFreeCommandQueue::is_queue_full(&queue_ref);
         let state = LockFreeCommandQueue::get_queue_state(&queue_ref);
 
-        println!("   Queue size: {} / {}", size, cudaclaw::lock_free_queue::QUEUE_SIZE - 1);
+        println!(
+            "   Queue size: {} / {}",
+            size,
+            cudaclaw::lock_free_queue::QUEUE_SIZE - 1
+        );
         println!("   Is empty: {}", is_empty);
         println!("   Is full: {}", is_full);
         println!("   State: {:?}", state);
@@ -474,7 +506,7 @@ fn run_lock_free_queue_demo() -> Result<(), Box<dyn std::error::Error>> {
             if LockFreeCommandQueue::push_command(queue_mut, cmd) {
                 total_pushed += 1;
             } else {
-                break;  // Queue is full
+                break; // Queue is full
             }
         }
 
@@ -503,9 +535,9 @@ fn run_lock_free_queue_demo() -> Result<(), Box<dyn std::error::Error>> {
     // ============================================================
     println!("\n10. Simulating Concurrent Push Operations...");
 
-    use std::thread;
-    use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    use std::thread;
 
     let queue_arc = Arc::new(std::sync::Mutex::new(queue));
     let success_count = Arc::new(AtomicUsize::new(0));
@@ -664,10 +696,13 @@ fn run_lock_free_queue_demo() -> Result<(), Box<dyn std::error::Error>> {
 ///     // ... using GpuBridge abstraction ...
 /// }
 #[cfg(feature = "cuda")]
-fn init_gpu_bridge() -> Result<(
-    GpuBridge<cudaclaw::cuda_claw::CommandQueueHost>,
-    *mut cudaclaw::cuda_claw::CommandQueueHost
-), Box<dyn std::error::Error>> {
+fn init_gpu_bridge() -> Result<
+    (
+        GpuBridge<cudaclaw::cuda_claw::CommandQueueHost>,
+        *mut cudaclaw::cuda_claw::CommandQueueHost,
+    ),
+    Box<dyn std::error::Error>,
+> {
     use cudaclaw::cuda_claw::{CommandQueueHost, QueueStatus};
 
     println!("Initializing GPU bridge with GpuBridge...");
@@ -715,7 +750,8 @@ fn run_gpu_bridge_demo() -> Result<(), Box<dyn std::error::Error>> {
 
     // Method 3: Using GpuBridgeBuilder
     println!("\nMethod 3: Using GpuBridgeBuilder for custom configuration");
-    let builder = cudaclaw::bridge::GpuBridgeBuilder::<cudaclaw::cuda_claw::CommandQueueHost>::new();
+    let builder =
+        cudaclaw::bridge::GpuBridgeBuilder::<cudaclaw::cuda_claw::CommandQueueHost>::new();
     let bridge3 = builder.build()?;
 
     println!("  ✓ Allocated CommandQueue via builder");
@@ -791,7 +827,9 @@ fn run_round_trip_benchmark() -> Result<(), Box<dyn std::error::Error>> {
     // Wait a bit for GPU to process
     std::thread::sleep(std::time::Duration::from_millis(100));
 
-    println!("\n✓ Successfully demonstrated persistent kernel with non-blocking command submission!");
+    println!(
+        "\n✓ Successfully demonstrated persistent kernel with non-blocking command submission!"
+    );
     println!("  - Kernel launched with 1 block, 256 threads");
     println!("  - Rust process continued immediately after kernel launch");
     println!("  - Commands submitted using volatile writes to Unified Memory");
@@ -847,24 +885,21 @@ fn run_persistent_kernel_demo() -> Result<(), Box<dyn std::error::Error>> {
 
     for (i, (a, b)) in test_commands.iter().enumerate() {
         // Create ADD command
-        let cmd = cudaclaw::cuda_claw::Command::new(
-            cudaclaw::cuda_claw::CommandType::Add,
-            i as u32
-        )
-        .with_add_data(*a, *b)
-        .with_timestamp(
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)?
-                .as_micros() as u64
-        );
+        let cmd =
+            cudaclaw::cuda_claw::Command::new(cudaclaw::cuda_claw::CommandType::Add, i as u32)
+                .with_add_data(*a, *b)
+                .with_timestamp(
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)?
+                        .as_micros() as u64,
+                );
 
         // Send command using volatile writes (ultra-low latency)
         // This does NOT block - returns immediately
         match executor.send_command(cmd) {
             Ok(_) => {
                 let elapsed = start.elapsed();
-                println!("  [{}] Sent {:.1} + {:.1} ({:?})",
-                    i + 1, a, b, elapsed);
+                println!("  [{}] Sent {:.1} + {:.1} ({:?})", i + 1, a, b, elapsed);
             }
             Err(e) => {
                 println!("  [{}] ERROR: {}", i + 1, e);
@@ -873,9 +908,15 @@ fn run_persistent_kernel_demo() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let total_time = start.elapsed();
-    println!("\n✓ All {} commands sent in {:?}", test_commands.len(), total_time);
-    println!("  Average: {:.2} µs per command",
-        total_time.as_micros() as f64 / test_commands.len() as f64);
+    println!(
+        "\n✓ All {} commands sent in {:?}",
+        test_commands.len(),
+        total_time
+    );
+    println!(
+        "  Average: {:.2} µs per command",
+        total_time.as_micros() as f64 / test_commands.len() as f64
+    );
 
     // Wait a bit for GPU to process commands
     println!("\nWaiting 2 seconds for GPU to process commands...");
@@ -1014,17 +1055,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             Some(cudaclaw::constraint_theory::ConstraintCliAction::Import(path)) => {
                 let json = std::fs::read_to_string(&path).expect("Failed to read DNA file");
-                let _dna: cudaclaw::constraint_theory::ConstraintDna = serde_json::from_str(&json).expect("Invalid DNA JSON");
+                let _dna: cudaclaw::constraint_theory::ConstraintDna =
+                    serde_json::from_str(&json).expect("Invalid DNA JSON");
                 println!("DNA imported from {} (validated OK)", path);
                 return Ok(());
             }
             Some(cudaclaw::constraint_theory::ConstraintCliAction::ShowTwins) => {
                 let mut twin_map = cudaclaw::constraint_theory::GeometricTwinMap::new(8, 8);
                 twin_map.build_default_topology();
-                println!("Geometric Twin Topology: {} nodes, {} bindings",
-                    twin_map.node_count(), twin_map.binding_count());
+                println!(
+                    "Geometric Twin Topology: {} nodes, {} bindings",
+                    twin_map.node_count(),
+                    twin_map.binding_count()
+                );
                 for b in twin_map.bindings().iter().take(8) {
-                    println!("  Cell({},{}) <-> Twin '{}'", b.cell_row, b.cell_col, b.twin_node_id);
+                    println!(
+                        "  Cell({},{}) <-> Twin '{}'",
+                        b.cell_row, b.cell_col, b.twin_node_id
+                    );
                 }
                 return Ok(());
             }
@@ -1100,7 +1148,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             Some(cudaclaw::ml_feedback::FeedbackCliAction::Export(path)) => {
                 // Run analysis and export report
-                use cudaclaw::ml_feedback::{ExecutionLog, ExecutionEntry, SuccessAnalyzer};
+                use cudaclaw::ml_feedback::{ExecutionEntry, ExecutionLog, SuccessAnalyzer};
                 let mut log = ExecutionLog::new(1000);
                 for i in 0..100 {
                     log.record(ExecutionEntry {
@@ -1179,7 +1227,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
 
         match cudaclaw::ramify::parse_ramify_args(&sub_args) {
-            Some(cudaclaw::ramify::RamifyCliAction::Status) | Some(cudaclaw::ramify::RamifyCliAction::StatusWithConfig(..)) => {
+            Some(cudaclaw::ramify::RamifyCliAction::Status)
+            | Some(cudaclaw::ramify::RamifyCliAction::StatusWithConfig(..)) => {
                 let config = match cudaclaw::ramify::parse_ramify_args(&sub_args) {
                     Some(cudaclaw::ramify::RamifyCliAction::StatusWithConfig(c)) => c,
                     _ => cudaclaw::ramify::RamifyConfig::default(),
@@ -1187,7 +1236,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 cudaclaw::ramify::show_status(config);
                 return Ok(());
             }
-            Some(cudaclaw::ramify::RamifyCliAction::Demo) | Some(cudaclaw::ramify::RamifyCliAction::DemoWithConfig(..)) => {
+            Some(cudaclaw::ramify::RamifyCliAction::Demo)
+            | Some(cudaclaw::ramify::RamifyCliAction::DemoWithConfig(..)) => {
                 let config = match cudaclaw::ramify::parse_ramify_args(&sub_args) {
                     Some(cudaclaw::ramify::RamifyCliAction::DemoWithConfig(c)) => c,
                     _ => cudaclaw::ramify::RamifyConfig::default(),
@@ -1291,8 +1341,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         // Handle --list-profiles
         if args.iter().any(|a| a == "--list-profiles") {
-            let config = cudaclaw::installer::parse_installer_args(&args)
-                .unwrap_or_default();
+            let config = cudaclaw::installer::parse_installer_args(&args).unwrap_or_default();
             let inst = cudaclaw::installer::Installer::new(config);
             inst.list_profiles()?;
             return Ok(());
@@ -1300,8 +1349,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
         // Handle --show-profile
         if args.iter().any(|a| a == "--show-profile") {
-            let config = cudaclaw::installer::parse_installer_args(&args)
-                .unwrap_or_default();
+            let config = cudaclaw::installer::parse_installer_args(&args).unwrap_or_default();
             let inst = cudaclaw::installer::Installer::new(config);
             inst.show_profile()?;
             return Ok(());
@@ -1310,10 +1358,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Run full installer pipeline
         if let Some(config) = cudaclaw::installer::parse_installer_args(&args) {
             let inst = cudaclaw::installer::Installer::new(config);
-            let (profile, path): (cudaclaw::installer::role_profile::RoleProfile, std::path::PathBuf) = inst.run().await?;
+            let (profile, path): (
+                cudaclaw::installer::role_profile::RoleProfile,
+                std::path::PathBuf,
+            ) = inst.run().await?;
             println!("Installer complete. Profile saved to: {}", path.display());
-            println!("Role: {}, Score: {:.1}, P99 RTT: {:.2} µs",
-                profile.role_name, profile.best_score, profile.achieved_p99_rtt_us);
+            println!(
+                "Role: {}, Score: {:.1}, P99 RTT: {:.2} µs",
+                profile.role_name, profile.best_score, profile.achieved_p99_rtt_us
+            );
             return Ok(());
         }
     }
@@ -1346,7 +1399,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         run_spinlock_benchmark()?;
 
         // DEMO 2: SuperInstance Monitor
-        println!("\n{}Launching SuperInstance Monitor demo...{}", colors::CYAN, colors::RESET);
+        println!(
+            "\n{}Launching SuperInstance Monitor demo...{}",
+            colors::CYAN,
+            colors::RESET
+        );
         std::thread::sleep(Duration::from_secs(2));
 
         let mut executor = CudaClawExecutor::new()?;
@@ -1444,8 +1501,11 @@ fn run_functional_tests(executor: &mut CudaClawExecutor) -> Result<(), Box<dyn s
         let (latency, result) = executor.execute_add(a, b)?;
         let epsilon = 0.0001;
         let success = (result - expected).abs() < epsilon;
-        println!("  {:.5} + {:.5} = {:.5} [{} - {:?}]",
-            a, b, result,
+        println!(
+            "  {:.5} + {:.5} = {:.5} [{} - {:?}]",
+            a,
+            b,
+            result,
             if success { "OK" } else { "FAIL" },
             latency
         );
@@ -1465,7 +1525,7 @@ fn run_functional_tests(executor: &mut CudaClawExecutor) -> Result<(), Box<dyn s
 
 #[cfg(feature = "cuda")]
 fn run_agent_dispatcher_demo(
-    command_queue: Arc<Mutex<cust::memory::UnifiedBuffer<cudaclaw::cuda_claw::CommandQueueHost>>>
+    command_queue: Arc<Mutex<cust::memory::UnifiedBuffer<cudaclaw::cuda_claw::CommandQueueHost>>>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     println!("\n=== AgentDispatcher Demo ===");
     println!("Demonstrating SuperInstance agent management...\n");
@@ -1475,7 +1535,10 @@ fn run_agent_dispatcher_demo(
     const GRID_COLS: u32 = 100;
     const NODE_ID: u32 = 1;
 
-    println!("Creating AgentDispatcher with {}x{} spreadsheet grid", GRID_ROWS, GRID_COLS);
+    println!(
+        "Creating AgentDispatcher with {}x{} spreadsheet grid",
+        GRID_ROWS, GRID_COLS
+    );
     let mut dispatcher = AgentDispatcher::new(GRID_ROWS, GRID_COLS, command_queue, NODE_ID)?;
 
     // Register various SuperInstance agents
@@ -1500,7 +1563,8 @@ fn run_agent_dispatcher_demo(
     // List registered agents
     println!("\nRegistered Agents:");
     for agent in dispatcher.list_agents() {
-        println!("  - {}: {:?} (model: {:?}, equipment: {} items)",
+        println!(
+            "  - {}: {:?} (model: {:?}, equipment: {} items)",
             agent.id,
             agent.agent_type,
             agent.model,
@@ -1565,11 +1629,7 @@ fn run_agent_dispatcher_demo(
     // Apply formula
     println!("\nApplying formula (sum of range)...");
     let formula_result = dispatcher.dispatch_agent_op(AgentOperation::ApplyFormula {
-        inputs: vec![
-            CellRef::new(0, 0),
-            CellRef::new(0, 1),
-            CellRef::new(1, 0),
-        ],
+        inputs: vec![CellRef::new(0, 0), CellRef::new(0, 1), CellRef::new(1, 0)],
         output: CellRef::new(4, 0),
         formula: "SUM".to_string(),
     })?;
@@ -1638,7 +1698,10 @@ fn run_agent_dispatcher_demo(
     println!("\n=== Dispatcher Statistics ===");
     let stats = dispatcher.get_stats();
     println!("  Total agents: {}", stats.total_agents);
-    println!("  Grid size: {} x {} ({} cells)", stats.grid_size.0, stats.grid_size.1, stats.total_cells);
+    println!(
+        "  Grid size: {} x {} ({} cells)",
+        stats.grid_size.0, stats.grid_size.1, stats.total_cells
+    );
     println!("  Current timestamp: {}", stats.current_timestamp);
     println!("  Node ID: {}", stats.node_id);
     println!("  Agents by type:");
@@ -1755,16 +1818,43 @@ fn run_spinlock_benchmark() -> Result<(), Box<dyn std::error::Error>> {
     // ============================================================
     println!("Performance Analysis:");
     println!("  Dispatch Latency:");
-    println!("    Average: {:.2} ns ({:.3} µs)", result.average_latency_ns, result.average_latency_ns / 1000.0);
-    println!("    Min:     {} ns ({:.3} µs)", result.min_latency_ns, result.min_latency_ns as f64 / 1000.0);
-    println!("    Max:     {} ns ({:.3} µs)", result.max_latency_ns, result.max_latency_ns as f64 / 1000.0);
+    println!(
+        "    Average: {:.2} ns ({:.3} µs)",
+        result.average_latency_ns,
+        result.average_latency_ns / 1000.0
+    );
+    println!(
+        "    Min:     {} ns ({:.3} µs)",
+        result.min_latency_ns,
+        result.min_latency_ns as f64 / 1000.0
+    );
+    println!(
+        "    Max:     {} ns ({:.3} µs)",
+        result.max_latency_ns,
+        result.max_latency_ns as f64 / 1000.0
+    );
     println!();
     println!("  Percentiles:");
-    println!("    P50 (median): {} ns ({:.3} µs)", result.p50_latency_ns, result.p50_latency_ns as f64 / 1000.0);
-    println!("    P95:         {} ns ({:.3} µs)", result.p95_latency_ns, result.p95_latency_ns as f64 / 1000.0);
-    println!("    P99:         {} ns ({:.3} µs)", result.p99_latency_ns, result.p99_latency_ns as f64 / 1000.0);
+    println!(
+        "    P50 (median): {} ns ({:.3} µs)",
+        result.p50_latency_ns,
+        result.p50_latency_ns as f64 / 1000.0
+    );
+    println!(
+        "    P95:         {} ns ({:.3} µs)",
+        result.p95_latency_ns,
+        result.p95_latency_ns as f64 / 1000.0
+    );
+    println!(
+        "    P99:         {} ns ({:.3} µs)",
+        result.p99_latency_ns,
+        result.p99_latency_ns as f64 / 1000.0
+    );
     println!();
-    println!("  Throughput: {:.2} million commands/second", result.throughput_cmds_per_sec / 1_000_000.0);
+    println!(
+        "  Throughput: {:.2} million commands/second",
+        result.throughput_cmds_per_sec / 1_000_000.0
+    );
     println!();
 
     // ============================================================
@@ -1788,7 +1878,10 @@ fn run_spinlock_benchmark() -> Result<(), Box<dyn std::error::Error>> {
     println!("  ✓ Lock-free atomic operations eliminate mutex contention");
     println!("  ✓ Volatile writes ensure GPU visibility across PCIe");
     println!("  ✓ Sub-microsecond dispatch latency achieved");
-    println!("  ✓ High throughput: {:.2}M cmds/sec", result.throughput_cmds_per_sec / 1_000_000.0);
+    println!(
+        "  ✓ High throughput: {:.2}M cmds/sec",
+        result.throughput_cmds_per_sec / 1_000_000.0
+    );
     println!("  ✓ Memory Ordering::AcqRel ensures proper synchronization");
     println!("  ✓ Zero-copy Unified Memory eliminates cudaMemcpy overhead");
     println!();
@@ -1824,7 +1917,11 @@ fn run_spinlock_quick_test() -> Result<(), Box<dyn std::error::Error>> {
     let (cmd_id, latency_ns) = dispatcher.dispatch_atomic(cmd)?;
 
     println!("  Command ID: {}", cmd_id);
-    println!("  Latency: {} ns ({:.3} µs)", latency_ns, latency_ns as f64 / 1000.0);
+    println!(
+        "  Latency: {} ns ({:.3} µs)",
+        latency_ns,
+        latency_ns as f64 / 1000.0
+    );
 
     if latency_ns < 1000 {
         println!("  ✓ Sub-microsecond latency achieved!");
@@ -1845,10 +1942,19 @@ fn run_spinlock_quick_test() -> Result<(), Box<dyn std::error::Error>> {
     let total_time_ns = start.elapsed().as_nanos() as u64;
 
     println!("  Batch size: {}", batch_size);
-    println!("  Total time: {} ns ({:.3} µs)", total_time_ns, total_time_ns as f64 / 1000.0);
-    println!("  Average per command: {:.2} ns", total_time_ns as f64 / batch_size as f64);
-    println!("  Throughput: {:.2}M cmds/sec",
-        (batch_size as f64 * 1_000_000_000.0) / total_time_ns as f64 / 1_000_000.0);
+    println!(
+        "  Total time: {} ns ({:.3} µs)",
+        total_time_ns,
+        total_time_ns as f64 / 1000.0
+    );
+    println!(
+        "  Average per command: {:.2} ns",
+        total_time_ns as f64 / batch_size as f64
+    );
+    println!(
+        "  Throughput: {:.2}M cmds/sec",
+        (batch_size as f64 * 1_000_000_000.0) / total_time_ns as f64 / 1_000_000.0
+    );
 
     // Show individual command latencies
     println!("\nSample command latencies:");
@@ -1974,7 +2080,7 @@ fn run_p99_cell_edit_benchmark() -> Result<(), Box<dyn std::error::Error>> {
     // 3. High-resolution timer for overall benchmark
     // --------------------------------------------------------
     let mut bench_timer = HighResolutionTimer::new("p99_cell_edit_benchmark");
-    let mut push_timer  = HighResolutionTimer::new("push_latency");
+    let mut push_timer = HighResolutionTimer::new("push_latency");
 
     // --------------------------------------------------------
     // 4. Warmup phase
@@ -2022,10 +2128,7 @@ fn run_p99_cell_edit_benchmark() -> Result<(), Box<dyn std::error::Error>> {
         if i % GPU_SAMPLE_INTERVAL == 0 && i > 0 {
             let snap = gpu.collect();
             let pct = (i * 100) / TOTAL_EDITS;
-            println!(
-                "  [{:>3}%] edit {:>9} | GPU: {}",
-                pct, i, snap.summary()
-            );
+            println!("  [{:>3}%] edit {:>9} | GPU: {}", pct, i, snap.summary());
             if snap.is_throttled() {
                 println!("  WARNING: GPU throttling detected at edit {}!", i);
             }
@@ -2079,9 +2182,15 @@ fn run_p99_cell_edit_benchmark() -> Result<(), Box<dyn std::error::Error>> {
     stats.print_table("CommandQueue Push");
 
     let throughput = push_latencies_ns.len() as f64 / bench_elapsed_secs;
-    println!("\nThroughput : {:.2} million edits/sec", throughput / 1_000_000.0);
+    println!(
+        "\nThroughput : {:.2} million edits/sec",
+        throughput / 1_000_000.0
+    );
     println!("Total time : {:.3} seconds", bench_elapsed_secs);
-    println!("Failed     : {} pushes (queue-full, drained by simulated consumer)", failed_pushes);
+    println!(
+        "Failed     : {} pushes (queue-full, drained by simulated consumer)",
+        failed_pushes
+    );
 
     // --------------------------------------------------------
     // 7. GPU metrics summary
@@ -2103,10 +2212,15 @@ fn run_p99_cell_edit_benchmark() -> Result<(), Box<dyn std::error::Error>> {
         ));
     }
     if throttling_detected {
-        notes.push("GPU thermal/power throttling was detected during the benchmark. \
-                    Consider reducing hot-polling frequency or adding sleep intervals.".to_string());
+        notes.push(
+            "GPU thermal/power throttling was detected during the benchmark. \
+                    Consider reducing hot-polling frequency or adding sleep intervals."
+                .to_string(),
+        );
     } else {
-        notes.push("No GPU throttling detected. Hot-polling appears safe at this workload.".to_string());
+        notes.push(
+            "No GPU throttling detected. Hot-polling appears safe at this workload.".to_string(),
+        );
     }
     notes.push(format!(
         "Benchmark ran {} warmup edits followed by {} measured edits.",
@@ -2159,9 +2273,22 @@ fn run_p99_cell_edit_benchmark() -> Result<(), Box<dyn std::error::Error>> {
     println!("latency_report.json written ({} bytes)", report_str.len());
     println!("\n{}", "=".repeat(60));
     println!("  P99 Benchmark Complete");
-    println!("  P99 push latency : {:.3} µs ({} ns)", stats.p99_us, stats.p99_ns);
-    println!("  Throughput       : {:.2}M edits/sec", throughput / 1_000_000.0);
-    println!("  GPU throttling   : {}", if throttling_detected { "YES (see notes)" } else { "NO" });
+    println!(
+        "  P99 push latency : {:.3} µs ({} ns)",
+        stats.p99_us, stats.p99_ns
+    );
+    println!(
+        "  Throughput       : {:.2}M edits/sec",
+        throughput / 1_000_000.0
+    );
+    println!(
+        "  GPU throttling   : {}",
+        if throttling_detected {
+            "YES (see notes)"
+        } else {
+            "NO"
+        }
+    );
     println!("{}\n", "=".repeat(60));
 
     Ok(())

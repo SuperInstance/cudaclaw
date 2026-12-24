@@ -15,11 +15,13 @@
 // - Round-trip latency: ~1-5 microseconds (GPU polling interval)
 // - Throughput: >10M commands/second (theoretical, limited by memory bandwidth)
 
+use crate::cuda_claw::{
+    CellID, CellValueType, Command, CommandQueueHost, CommandType, QueueStatus, SpreadsheetEdit,
+};
 use cust::memory::UnifiedBuffer;
-use crate::cuda_claw::{Command, CommandQueueHost, CommandType, QueueStatus, SpreadsheetEdit, CellID, CellValueType};
+use std::ptr;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
-use std::ptr;
 
 // ============================================================
 // VOLATILE DISPATCHER
@@ -107,7 +109,9 @@ impl VolatileDispatcher {
     /// let queue = UnifiedBuffer::new(&queue_data)?;
     /// let dispatcher = VolatileDispatcher::new(queue)?;
     /// ```
-    pub fn new(mut queue: UnifiedBuffer<CommandQueueHost>) -> Result<Self, Box<dyn std::error::Error>> {
+    pub fn new(
+        mut queue: UnifiedBuffer<CommandQueueHost>,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
         // Get raw pointer to unified memory
         let queue_ptr = queue.as_device_ptr().as_mut_ptr();
 
@@ -217,7 +221,10 @@ impl VolatileDispatcher {
     /// let (cmd_id, latency) = dispatcher.submit_sync(cmd)?;
     /// println!("Command {} completed in {:?}", cmd_id, latency);
     /// ```
-    pub fn submit_sync(&mut self, mut cmd: Command) -> Result<(u32, Duration), Box<dyn std::error::Error>> {
+    pub fn submit_sync(
+        &mut self,
+        mut cmd: Command,
+    ) -> Result<(u32, Duration), Box<dyn std::error::Error>> {
         let start = Instant::now();
 
         // Submit command using volatile write
@@ -339,8 +346,14 @@ impl VolatileDispatcher {
         if self.stats.synchronous_waits > 0 {
             let avg_ns = self.stats.total_latency_ns / self.stats.synchronous_waits;
             println!("  Average latency:    {:.2} µs", avg_ns as f64 / 1000.0);
-            println!("  Min latency:        {:.2} µs", self.stats.min_latency_ns as f64 / 1000.0);
-            println!("  Max latency:        {:.2} µs", self.stats.max_latency_ns as f64 / 1000.0);
+            println!(
+                "  Min latency:        {:.2} µs",
+                self.stats.min_latency_ns as f64 / 1000.0
+            );
+            println!(
+                "  Max latency:        {:.2} µs",
+                self.stats.max_latency_ns as f64 / 1000.0
+            );
         }
     }
 }
@@ -449,15 +462,22 @@ impl RoundTripBenchmark {
         let mut sorted_latencies = latencies.clone();
         sorted_latencies.sort();
 
-        let min_latency = sorted_latencies.first().copied().unwrap_or(Duration::from_nanos(0));
-        let max_latency = sorted_latencies.last().copied().unwrap_or(Duration::from_nanos(0));
+        let min_latency = sorted_latencies
+            .first()
+            .copied()
+            .unwrap_or(Duration::from_nanos(0));
+        let max_latency = sorted_latencies
+            .last()
+            .copied()
+            .unwrap_or(Duration::from_nanos(0));
 
         let percentile_50 = sorted_latencies[iterations / 2];
         let percentile_95 = sorted_latencies[(iterations * 95) / 100];
         let percentile_99 = sorted_latencies[(iterations * 99) / 100];
 
         // Calculate variance
-        let variance_ns: u128 = latencies.iter()
+        let variance_ns: u128 = latencies
+            .iter()
             .map(|l| {
                 let diff = l.as_nanos() as i128 - avg_latency.as_nanos() as i128;
                 (diff * diff) as u128
@@ -540,13 +560,9 @@ impl BenchmarkResults {
 /// Create test command for benchmarking
 pub fn create_benchmark_command(cmd_type: CommandType, id: u32) -> Command {
     match cmd_type {
-        CommandType::Add => {
-            Command::new(cmd_type, id).with_add_data(1.0, 2.0)
-        }
-        CommandType::Multiply => {
-            Command::new(cmd_type, id).with_add_data(3.0, 4.0)
-        }
-        _ => Command::new(cmd_type, id)
+        CommandType::Add => Command::new(cmd_type, id).with_add_data(1.0, 2.0),
+        CommandType::Multiply => Command::new(cmd_type, id).with_add_data(3.0, 4.0),
+        _ => Command::new(cmd_type, id),
     }
 }
 

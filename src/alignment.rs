@@ -9,8 +9,8 @@
 use crate::cuda_claw::{Command, CommandQueueHost, CommandType, QueueStatus};
 use cust::memory::UnifiedBuffer;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 use std::thread;
+use std::time::{Duration, Instant};
 
 // ============================================================
 // ALIGNMENT VERIFICATION
@@ -47,9 +47,7 @@ pub fn verify_alignment() -> AlignmentReport {
         ($ty:ty, $field:ident, $expected:expr) => {
             let uninit = std::mem::MaybeUninit::<$ty>::uninit();
             let ptr = uninit.as_ptr();
-            let offset = unsafe {
-                (&(*ptr).$field as *const _ as usize) - (ptr as usize)
-            };
+            let offset = unsafe { (&(*ptr).$field as *const _ as usize) - (ptr as usize) };
             (offset == $expected, stringify!($field), offset, $expected)
         };
     }
@@ -58,49 +56,47 @@ pub fn verify_alignment() -> AlignmentReport {
     let cmd_ptr = &cmd as *const Command as usize;
 
     // Command field offset verification
-    report.command_offset_matches.push((
-        "cmd_type",
-        unsafe { (&(*(&cmd as *const Command)).cmd_type as *const _ as usize) - cmd_ptr == 0 }
-    ));
-    report.command_offset_matches.push((
-        "id",
-        unsafe { (&(*(&cmd as *const Command)).id as *const _ as usize) - cmd_ptr == 4 }
-    ));
-    report.command_offset_matches.push((
-        "timestamp",
-        unsafe { (&(*(&cmd as *const Command)).timestamp as *const _ as usize) - cmd_ptr == 8 }
-    ));
-    report.command_offset_matches.push((
-        "data_a",
-        unsafe { (&(*(&cmd as *const Command)).data_a as *const _ as usize) - cmd_ptr == 16 }
-    ));
-    report.command_offset_matches.push((
-        "result_code",
-        unsafe { (&(*(&cmd as *const Command)).result_code as *const _ as usize) - cmd_ptr == 44 }
-    ));
+    report.command_offset_matches.push(("cmd_type", unsafe {
+        (&(*(&cmd as *const Command)).cmd_type as *const _ as usize) - cmd_ptr == 0
+    }));
+    report.command_offset_matches.push(("id", unsafe {
+        (&(*(&cmd as *const Command)).id as *const _ as usize) - cmd_ptr == 4
+    }));
+    report.command_offset_matches.push(("timestamp", unsafe {
+        (&(*(&cmd as *const Command)).timestamp as *const _ as usize) - cmd_ptr == 8
+    }));
+    report.command_offset_matches.push(("data_a", unsafe {
+        (&(*(&cmd as *const Command)).data_a as *const _ as usize) - cmd_ptr == 16
+    }));
+    report.command_offset_matches.push(("result_code", unsafe {
+        (&(*(&cmd as *const Command)).result_code as *const _ as usize) - cmd_ptr == 44
+    }));
 
     // CommandQueueHost field offset verification
     let queue = unsafe { std::mem::MaybeUninit::<CommandQueueHost>::uninit().assume_init() };
     let queue_ptr = &queue as *const CommandQueueHost as usize;
 
-    report.command_queue_offset_matches.push((
-        "status",
-        unsafe { (&(*(&queue as *const CommandQueueHost)).status as *const _ as usize) - queue_ptr == 0 }
-    ));
-    report.command_queue_offset_matches.push((
-        "head",
-        unsafe { (&(*(&queue as *const CommandQueueHost)).head as *const _ as usize) - queue_ptr == 772 }
-    ));
-    report.command_queue_offset_matches.push((
-        "tail",
-        unsafe { (&(*(&queue as *const CommandQueueHost)).tail as *const _ as usize) - queue_ptr == 776 }
-    ));
+    report.command_queue_offset_matches.push(("status", unsafe {
+        (&(*(&queue as *const CommandQueueHost)).status as *const _ as usize) - queue_ptr == 0
+    }));
+    report.command_queue_offset_matches.push(("head", unsafe {
+        (&(*(&queue as *const CommandQueueHost)).head as *const _ as usize) - queue_ptr == 772
+    }));
+    report.command_queue_offset_matches.push(("tail", unsafe {
+        (&(*(&queue as *const CommandQueueHost)).tail as *const _ as usize) - queue_ptr == 776
+    }));
 
     // Overall validity
     report.overall_valid = report.command_size_matches
         && report.command_queue_size_matches
-        && report.command_offset_matches.iter().all(|(_, valid)| *valid)
-        && report.command_queue_offset_matches.iter().all(|(_, valid)| *valid);
+        && report
+            .command_offset_matches
+            .iter()
+            .all(|(_, valid)| *valid)
+        && report
+            .command_queue_offset_matches
+            .iter()
+            .all(|(_, valid)| *valid);
 
     report
 }
@@ -110,18 +106,39 @@ pub fn print_alignment_report(report: &AlignmentReport) {
     println!("=== Memory Alignment Verification Report ===\n");
 
     println!("Command Structure:");
-    println!("  Size matches (48 bytes): {}", if report.command_size_matches { "✓" } else { "✗" });
+    println!(
+        "  Size matches (48 bytes): {}",
+        if report.command_size_matches {
+            "✓"
+        } else {
+            "✗"
+        }
+    );
     for (field, valid) in &report.command_offset_matches {
         println!("  Offset {}: {}", field, if *valid { "✓" } else { "✗" });
     }
 
     println!("\nCommandQueue Structure:");
-    println!("  Size matches (896 bytes): {}", if report.command_queue_size_matches { "✓" } else { "✗" });
+    println!(
+        "  Size matches (896 bytes): {}",
+        if report.command_queue_size_matches {
+            "✓"
+        } else {
+            "✗"
+        }
+    );
     for (field, valid) in &report.command_queue_offset_matches {
         println!("  Offset {}: {}", field, if *valid { "✓" } else { "✗" });
     }
 
-    println!("\nOverall Valid: {}", if report.overall_valid { "✓ PASS" } else { "✗ FAIL" });
+    println!(
+        "\nOverall Valid: {}",
+        if report.overall_valid {
+            "✓ PASS"
+        } else {
+            "✗ FAIL"
+        }
+    );
     println!();
 }
 
@@ -166,13 +183,13 @@ pub struct KernelConfig {
 impl Default for KernelConfig {
     fn default() -> Self {
         KernelConfig {
-            max_execution_time: Duration::from_secs(3600),      // 1 hour
-            health_check_interval: Duration::from_millis(100),   // 100 ms
-            watchdog_timeout: Duration::from_secs(10),           // 10 seconds
+            max_execution_time: Duration::from_secs(3600), // 1 hour
+            health_check_interval: Duration::from_millis(100), // 100 ms
+            watchdog_timeout: Duration::from_secs(10),     // 10 seconds
             auto_restart: true,
             max_restarts: 3,
             enable_health_monitoring: true,
-            min_cycles_per_second: 1000,                        // Minimum 1K cycles/sec
+            min_cycles_per_second: 1000, // Minimum 1K cycles/sec
         }
     }
 }
@@ -194,7 +211,7 @@ impl KernelConfig {
     /// Create configuration for long-running kernels (production)
     pub fn long_running() -> Self {
         KernelConfig {
-            max_execution_time: Duration::from_secs(86400),     // 24 hours
+            max_execution_time: Duration::from_secs(86400), // 24 hours
             health_check_interval: Duration::from_secs(1),
             watchdog_timeout: Duration::from_secs(30),
             auto_restart: true,
@@ -207,7 +224,7 @@ impl KernelConfig {
     /// Create configuration for continuous kernels (server)
     pub fn continuous() -> Self {
         KernelConfig {
-            max_execution_time: Duration::from_secs(0),         // Unlimited
+            max_execution_time: Duration::from_secs(0), // Unlimited
             health_check_interval: Duration::from_secs(5),
             watchdog_timeout: Duration::from_secs(60),
             auto_restart: true,
@@ -277,10 +294,7 @@ pub struct KernelWatchdog {
 
 impl KernelWatchdog {
     /// Create a new watchdog with default configuration
-    pub fn new(
-        queue: Arc<Mutex<UnifiedBuffer<CommandQueueHost>>>,
-        config: KernelConfig,
-    ) -> Self {
+    pub fn new(queue: Arc<Mutex<UnifiedBuffer<CommandQueueHost>>>, config: KernelConfig) -> Self {
         KernelWatchdog {
             config,
             health_metrics: KernelHealthMetrics::default(),
@@ -347,15 +361,21 @@ impl KernelWatchdog {
                 };
 
                 // Determine health status
-                let healthy = cycles_per_sec >= config.min_cycles_per_second as f64
-                    && idle_pct < 90.0;
+                let healthy =
+                    cycles_per_sec >= config.min_cycles_per_second as f64 && idle_pct < 90.0;
 
                 if !healthy {
                     consecutive_failures += 1;
 
                     if consecutive_failures >= 5 {
-                        eprintln!("WARNING: Kernel health check failed ({} consecutive failures)", consecutive_failures);
-                        eprintln!("  Cycles/sec: {:.2} (minimum: {:.2})", cycles_per_sec, config.min_cycles_per_second);
+                        eprintln!(
+                            "WARNING: Kernel health check failed ({} consecutive failures)",
+                            consecutive_failures
+                        );
+                        eprintln!(
+                            "  Cycles/sec: {:.2} (minimum: {:.2})",
+                            cycles_per_sec, config.min_cycles_per_second
+                        );
                         eprintln!("  Idle percentage: {:.1}%", idle_pct);
 
                         if consecutive_failures >= 10 {
@@ -423,7 +443,8 @@ impl KernelWatchdog {
         self.health_metrics.last_health_check = now;
 
         // Determine health status
-        self.health_metrics.status = if cycles_per_second >= self.config.min_cycles_per_second as f64
+        self.health_metrics.status = if cycles_per_second
+            >= self.config.min_cycles_per_second as f64
             && idle_percentage < 90.0
         {
             KernelHealth::Healthy
@@ -471,10 +492,7 @@ pub struct KernelLifecycleManager {
 
 impl KernelLifecycleManager {
     /// Create a new lifecycle manager
-    pub fn new(
-        queue: Arc<Mutex<UnifiedBuffer<CommandQueueHost>>>,
-        config: KernelConfig,
-    ) -> Self {
+    pub fn new(queue: Arc<Mutex<UnifiedBuffer<CommandQueueHost>>>, config: KernelConfig) -> Self {
         KernelLifecycleManager {
             queue,
             watchdog: None,
@@ -547,7 +565,10 @@ impl KernelLifecycleManager {
 
     /// Check if kernel is healthy
     pub fn is_healthy(&self) -> bool {
-        self.watchdog.as_ref().map(|w| w.is_healthy()).unwrap_or(false)
+        self.watchdog
+            .as_ref()
+            .map(|w| w.is_healthy())
+            .unwrap_or(false)
     }
 }
 
@@ -575,7 +596,10 @@ mod tests {
     #[test]
     fn test_command_queue_alignment() {
         let report = verify_alignment();
-        assert!(report.command_queue_size_matches, "CommandQueue size mismatch");
+        assert!(
+            report.command_queue_size_matches,
+            "CommandQueue size mismatch"
+        );
     }
 
     #[test]

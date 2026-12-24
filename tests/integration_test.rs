@@ -28,7 +28,9 @@ impl MockExecutor {
     fn submit_command(&mut self, _cmd: MockCommand) {}
     fn wait_for_completion(&self) {}
     fn get_stats(&self) -> MockStats {
-        MockStats { current_strategy: 0 }
+        MockStats {
+            current_strategy: 0,
+        }
     }
 }
 
@@ -88,15 +90,11 @@ fn analyze_latencies(latencies: &[f64]) -> LatencyResult {
     let p95 = sorted[(n * 95) / 100];
     let p99 = sorted[(n * 99) / 100];
 
-    let variance: f64 = sorted.iter()
-        .map(|&x| (x - mean).powi(2))
-        .sum::<f64>() / (n as f64);
+    let variance: f64 = sorted.iter().map(|&x| (x - mean).powi(2)).sum::<f64>() / (n as f64);
     let std_dev = variance.sqrt();
 
     let target = TARGET_LATENCY_US as f64;
-    let below_target = sorted.iter()
-        .filter(|&&x| x < target)
-        .count();
+    let below_target = sorted.iter().filter(|&&x| x < target).count();
     let above_target = n - below_target;
 
     LatencyResult {
@@ -118,14 +116,20 @@ fn analyze_latencies(latencies: &[f64]) -> LatencyResult {
 
 fn print_latency_results(result: &LatencyResult) {
     let target = TARGET_LATENCY_US as f64;
-    println!("\n=== Latency Analysis ({} samples) ===", result.total_samples);
+    println!(
+        "\n=== Latency Analysis ({} samples) ===",
+        result.total_samples
+    );
     println!("  Min:       {:8.2} us", result.min_us);
     println!("  Max:       {:8.2} us", result.max_us);
     println!("  Mean:      {:8.2} us", result.mean_us);
     println!("  Median:    {:8.2} us", result.median_us);
     println!("  Std Dev:   {:8.2} us", result.std_dev_us);
     println!("  P90:       {:8.2} us", result.p90_us);
-    println!("  P95:       {:8.2} us  (target < {} us)", result.p95_us, TARGET_LATENCY_US);
+    println!(
+        "  P95:       {:8.2} us  (target < {} us)",
+        result.p95_us, TARGET_LATENCY_US
+    );
     println!("  P99:       {:8.2} us", result.p99_us);
 
     if result.p95_us < target {
@@ -228,10 +232,9 @@ mod integration_tests {
             let latencies = measure_latency(&mut executor, 1000);
             let result = analyze_latencies(&latencies);
 
-            println!("{:<15} {:<15.2} {:<15.2}",
-                name,
-                result.median_us,
-                result.p95_us,
+            println!(
+                "{:<15} {:<15.2} {:<15.2}",
+                name, result.median_us, result.p95_us,
             );
         }
     }

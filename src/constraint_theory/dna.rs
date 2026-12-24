@@ -495,8 +495,16 @@ mod tests {
         assert!(!ConstraintValue::FloatMin(0.5).check_f64(0.25));
         assert!(ConstraintValue::BoolRequired(true).check_f64(1.0));
         assert!(!ConstraintValue::BoolRequired(true).check_f64(0.0));
-        assert!(ConstraintValue::Range { min: 1.0, max: 10.0 }.check_f64(5.0));
-        assert!(!ConstraintValue::Range { min: 1.0, max: 10.0 }.check_f64(15.0));
+        assert!(ConstraintValue::Range {
+            min: 1.0,
+            max: 10.0
+        }
+        .check_f64(5.0));
+        assert!(!ConstraintValue::Range {
+            min: 1.0,
+            max: 10.0
+        }
+        .check_f64(15.0));
     }
 
     #[test]
@@ -514,7 +522,11 @@ mod tests {
     fn test_self_validate() {
         let dna = ConstraintDna::default_system_dna();
         let issues = dna.self_validate();
-        assert!(issues.is_empty(), "Default DNA should be valid: {:?}", issues);
+        assert!(
+            issues.is_empty(),
+            "Default DNA should be valid: {:?}",
+            issues
+        );
     }
 
     #[test]

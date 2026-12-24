@@ -51,13 +51,19 @@ mod alignment_tests {
     fn test_command_queue_size() {
         let size = std::mem::size_of::<CommandQueueHost>();
         println!("CommandQueueHost size: {} bytes", size);
-        assert_eq!(size, 49192, "CommandQueueHost must be 49192 bytes to match CUDA");
+        assert_eq!(
+            size, 49192,
+            "CommandQueueHost must be 49192 bytes to match CUDA"
+        );
     }
 
     #[test]
     fn test_command_queue_alignment() {
         let align = std::mem::align_of::<CommandQueueHost>();
         println!("CommandQueueHost alignment: {} bytes", align);
-        assert!(align >= 4, "CommandQueueHost should be at least 4-byte aligned");
+        assert!(
+            align >= 4,
+            "CommandQueueHost should be at least 4-byte aligned"
+        );
     }
 }

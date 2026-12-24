@@ -48,15 +48,14 @@
 //
 // ============================================================
 
+pub mod dna_mutator;
 pub mod execution_log;
 pub mod success_analyzer;
-pub mod dna_mutator;
 
-
-pub use execution_log::{ExecutionLog, ExecutionEntry, ExecutionSummary};
-pub use success_analyzer::{SuccessAnalyzer, AnalysisReport, FiberReport, MutationRecommendation};
 pub use dna_mutator::{DnaMutator, MutationResult};
+pub use execution_log::{ExecutionEntry, ExecutionLog, ExecutionSummary};
 pub use success_analyzer::MutationAction;
+pub use success_analyzer::{AnalysisReport, FiberReport, MutationRecommendation, SuccessAnalyzer};
 
 // ============================================================
 // CLI Integration
@@ -163,7 +162,11 @@ pub fn run_demo() {
 
     // Simulate formula_eval fiber: some P99 violations.
     for i in 0..100 {
-        let latency = if i % 15 == 0 { 9.5 } else { 5.0 + (i as f64 % 6.0) * 0.3 };
+        let latency = if i % 15 == 0 {
+            9.5
+        } else {
+            5.0 + (i as f64 % 6.0) * 0.3
+        };
         log.record(ExecutionEntry {
             agent_id: format!("formula_{}", i),
             fiber_type: "formula_eval".into(),
@@ -179,8 +182,14 @@ pub fn run_demo() {
 
     let summary = log.summary();
     println!("  Total records: {}", summary.total_entries);
-    println!("  Fiber types: {:?}", summary.entries_by_fiber.keys().collect::<Vec<_>>());
-    println!("  Overall success rate: {:.1}%", summary.overall_success_rate * 100.0);
+    println!(
+        "  Fiber types: {:?}",
+        summary.entries_by_fiber.keys().collect::<Vec<_>>()
+    );
+    println!(
+        "  Overall success rate: {:.1}%",
+        summary.overall_success_rate * 100.0
+    );
 
     // Run analysis.
     println!("\n━━━ Success Analysis ━━━");
@@ -192,8 +201,11 @@ pub fn run_demo() {
     for fr in &report.fiber_reports {
         println!(
             "  [{}] samples={}, success={:.1}%, avg_lat={:.2}µs, p99_lat={:.2}µs",
-            fr.fiber_type, fr.sample_count, fr.success_rate * 100.0,
-            fr.avg_latency_us, fr.p99_latency_us,
+            fr.fiber_type,
+            fr.sample_count,
+            fr.success_rate * 100.0,
+            fr.avg_latency_us,
+            fr.p99_latency_us,
         );
     }
 
@@ -202,7 +214,10 @@ pub fn run_demo() {
     for rec in &report.recommendations {
         println!(
             "  {:?} constraint '{}': {} (confidence: {:.0}%)",
-            rec.action, rec.constraint_id, rec.reason, rec.confidence * 100.0,
+            rec.action,
+            rec.constraint_id,
+            rec.reason,
+            rec.confidence * 100.0,
         );
     }
 
@@ -223,8 +238,10 @@ pub fn run_demo() {
     }
 
     let updated_dna = mutator.dna();
-    println!("\n  DNA version after mutations: v{}.{}.{}",
-        updated_dna.version.major, updated_dna.version.minor, updated_dna.version.patch);
+    println!(
+        "\n  DNA version after mutations: v{}.{}.{}",
+        updated_dna.version.major, updated_dna.version.minor, updated_dna.version.patch
+    );
     println!("  Total mutations applied: {}", updated_dna.total_mutations);
 
     println!("\nDemonstration complete.");

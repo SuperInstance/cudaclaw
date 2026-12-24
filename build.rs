@@ -31,19 +31,15 @@ fn main() {
         // Compile each .cu file to .ptx
         for cu_file in cu_files {
             let cu_path = cu_file.path();
-            let ptx_name = cu_path
-                .file_stem()
-                .unwrap()
-                .to_str()
-                .unwrap()
-                .to_string() + ".ptx";
+            let ptx_name = cu_path.file_stem().unwrap().to_str().unwrap().to_string() + ".ptx";
             let ptx_path = out_dir.join(&ptx_name);
 
             println!("cargo:warning=Compiling CUDA kernel: {:?}", cu_path);
 
             let compiler_bindir = "C:\\Program Files (x86)\\Microsoft Visual Studio\\2019\\BuildTools\\VC\\Tools\\MSVC\\14.29.30133\\bin\\HostX64\\x64";
             let mut command = Command::new("nvcc");
-            command.arg("-ptx")
+            command
+                .arg("-ptx")
                 .arg(&cu_path)
                 .arg("-o")
                 .arg(&ptx_path)
@@ -69,9 +65,7 @@ fn main() {
                     let stderr = String::from_utf8_lossy(&o.stderr);
                     panic!(
                         "nvcc failed to compile {:?}:\n--- stdout ---\n{}\n--- stderr ---\n{}",
-                        cu_path,
-                        stdout,
-                        stderr
+                        cu_path, stdout, stderr
                     );
                 }
                 Err(e) => {
@@ -86,6 +80,5 @@ fn main() {
 
     // Write the kernels.ptx.rs file
     let ptx_rs_path = out_dir.join("kernels.ptx.rs");
-    fs::write(&ptx_rs_path, ptx_rs_content)
-        .expect("Failed to write kernels.ptx.rs");
+    fs::write(&ptx_rs_path, ptx_rs_content).expect("Failed to write kernels.ptx.rs");
 }

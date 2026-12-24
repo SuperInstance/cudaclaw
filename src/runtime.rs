@@ -56,18 +56,11 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use crate::dna::{
-    DnaKernelSource, DnaMuscleFiber, RamifiedRole,
-};
-use crate::ramify::nvrtc_compiler::{
-    CompileOptions, NvrtcCompiler,
-};
-use crate::constraint_theory::{
-    ConstraintValidator, OperationContext, VerdictKind,
-    ConstraintDna,
-};
-use crate::gpu_cell_agent::CellAgentGrid;
 use crate::constraint_theory::geometric_twin::GeometricTwinMap;
+use crate::constraint_theory::{ConstraintDna, ConstraintValidator, OperationContext, VerdictKind};
+use crate::dna::{DnaKernelSource, DnaMuscleFiber, RamifiedRole};
+use crate::gpu_cell_agent::CellAgentGrid;
+use crate::ramify::nvrtc_compiler::{CompileOptions, NvrtcCompiler};
 
 // ============================================================
 // Compiled Kernel — output of NVRTC compilation
@@ -371,7 +364,10 @@ impl RamifyRuntime {
 
     /// Reload DNA from disk (hot-reload support).
     pub fn reload_dna(&mut self) {
-        println!("[Runtime] Reloading DNA from '{}'...", self.dna_path.display());
+        println!(
+            "[Runtime] Reloading DNA from '{}'...",
+            self.dna_path.display()
+        );
         self.load_dna();
         // Re-compile all fibers with new DNA.
         self.compile_all_fibers();
@@ -400,7 +396,10 @@ impl RamifyRuntime {
             }
         };
 
-        println!("[Runtime] Compiling {} muscle fibers via NVRTC...", dna.muscle_fibers.fibers.len());
+        println!(
+            "[Runtime] Compiling {} muscle fibers via NVRTC...",
+            dna.muscle_fibers.fibers.len()
+        );
         let start = Instant::now();
 
         for (task_id, fiber) in &dna.muscle_fibers.fibers {
@@ -412,7 +411,11 @@ impl RamifyRuntime {
                         compiled.ptx.len(),
                         compiled.entry_points.len(),
                         compiled.compile_time_us as f64 / 1000.0,
-                        if compiled.is_simulated { " (simulated)" } else { "" },
+                        if compiled.is_simulated {
+                            " (simulated)"
+                        } else {
+                            ""
+                        },
                     );
                     self.compiled_kernels.insert(task_id.clone(), compiled);
                 }
@@ -534,11 +537,7 @@ impl RamifyRuntime {
     /// are active, we generate a bridge kernel that moves data
     /// through shared memory (~5 cycles) instead of global VRAM
     /// (~400 cycles).
-    pub fn generate_bridges(
-        &mut self,
-        agent_grid: &CellAgentGrid,
-        twin_map: &GeometricTwinMap,
-    ) {
+    pub fn generate_bridges(&mut self, agent_grid: &CellAgentGrid, twin_map: &GeometricTwinMap) {
         println!("[Runtime] Scanning for cell-agent ↔ geometric-twin co-activity...");
         let start = Instant::now();
         let mut new_bridges = 0u32;
@@ -586,28 +585,23 @@ impl RamifyRuntime {
     ///
     /// This avoids two global memory round-trips (~800 cycles)
     /// in favor of two shared memory accesses (~10 cycles).
-    fn generate_bridge_kernel(
-        &mut self,
-        row: u32,
-        col: u32,
-        bridge_id: &str,
-    ) -> BridgeKernel {
+    fn generate_bridge_kernel(&mut self, row: u32, col: u32, bridge_id: &str) -> BridgeKernel {
         // Generate CUDA C++ source for the bridge kernel.
         let cuda_source = generate_bridge_cuda_source(row, col);
 
         // Compile via NVRTC.
         let opts = CompileOptions::default().fast_math();
-        let (ptx, _compile_ok) = match self.compiler.compile(
-            &cuda_source,
-            &format!("{}.cu", bridge_id),
-            &opts,
-        ) {
-            Ok(result) => (result.ptx, true),
-            Err(_) => {
-                // Fallback: generate a stub PTX.
-                (generate_bridge_stub_ptx(row, col), false)
-            }
-        };
+        let (ptx, _compile_ok) =
+            match self
+                .compiler
+                .compile(&cuda_source, &format!("{}.cu", bridge_id), &opts)
+            {
+                Ok(result) => (result.ptx, true),
+                Err(_) => {
+                    // Fallback: generate a stub PTX.
+                    (generate_bridge_stub_ptx(row, col), false)
+                }
+            };
 
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -630,11 +624,7 @@ impl RamifyRuntime {
     }
 
     /// Record a bridge transfer completion.
-    pub fn record_bridge_transfer(
-        &mut self,
-        bridge_id: &str,
-        latency_ns: f64,
-    ) {
+    pub fn record_bridge_transfer(&mut self, bridge_id: &str, latency_ns: f64) {
         if let Some(bridge) = self.bridges.get_mut(bridge_id) {
             let old_total = bridge.avg_transfer_latency_ns * bridge.transfer_count as f64;
             bridge.transfer_count += 1;
@@ -738,10 +728,8 @@ impl RamifyRuntime {
             VerdictKind::Pass => {
                 // All good — record success in DNA if available.
                 if let Some(ref mut dna) = self.dna {
-                    dna.muscle_fibers.record_measurement(
-                        &record.task_id,
-                        record.latency_us,
-                    );
+                    dna.muscle_fibers
+                        .record_measurement(&record.task_id, record.latency_us);
                 }
             }
         }
@@ -749,15 +737,13 @@ impl RamifyRuntime {
         // Update DNA exhaustion metrics if available.
         if let Some(ref mut dna) = self.dna {
             if let Some(temp) = record.temperature_celsius {
-                dna.exhaustion.record_thermal(
-                    crate::dna::DnaThermalSample {
-                        timestamp: record.timestamp,
-                        temperature_c: temp as f64,
-                        power_watts: 0.0,
-                        fan_speed_pct: 0.0,
-                        is_throttling: temp >= 90,
-                    },
-                );
+                dna.exhaustion.record_thermal(crate::dna::DnaThermalSample {
+                    timestamp: record.timestamp,
+                    temperature_c: temp as f64,
+                    power_watts: 0.0,
+                    fan_speed_pct: 0.0,
+                    is_throttling: temp >= 90,
+                });
             }
         }
     }
@@ -827,7 +813,8 @@ impl RamifyRuntime {
         );
 
         self.reopt_queue.push(request);
-        self.flagged_fibers.insert(task_id.clone(), record.timestamp);
+        self.flagged_fibers
+            .insert(task_id.clone(), record.timestamp);
     }
 
     /// Get all pending re-optimization requests.
@@ -1219,7 +1206,9 @@ pub fn print_runtime_help() {
     println!("OPTIONS:");
     println!("  --demo                Run full runtime demonstration");
     println!("  --status              Show runtime status");
-    println!("  --export <PATH>       Export runtime report to JSON (default: runtime_report.json)");
+    println!(
+        "  --export <PATH>       Export runtime report to JSON (default: runtime_report.json)"
+    );
     println!("  --help, -h            Show this help message");
     println!();
     println!("The runtime reads .claw-dna at startup, compiles muscle fibers via NVRTC,");
@@ -1236,9 +1225,7 @@ pub fn run_demo() {
 
     // Phase 1: Load DNA
     println!("━━━ Phase 1: Load .claw-dna ━━━");
-    let mut runtime = RamifyRuntime::from_dna(
-        RamifiedRole::default_spreadsheet_engine(),
-    );
+    let mut runtime = RamifyRuntime::from_dna(RamifiedRole::default_spreadsheet_engine());
     let state = runtime.state();
     println!("  DNA loaded: {}", state.dna_loaded);
     println!("  Fibers in DNA: {}", state.fibers_loaded);
@@ -1261,7 +1248,11 @@ pub fn run_demo() {
             kernel.shared_memory_bytes,
             kernel.registers_per_thread,
             kernel.entry_points,
-            if kernel.is_simulated { " (simulated)" } else { "" },
+            if kernel.is_simulated {
+                " (simulated)"
+            } else {
+                ""
+            },
         );
     }
     println!();
@@ -1332,14 +1323,14 @@ pub fn run_demo() {
     // Simulate a VIOLATING execution (excessive resources).
     let bad_record = KernelExecutionRecord {
         task_id: "formula_eval".into(),
-        latency_us: 15.0, // Exceeds P99 target
-        registers_used: 70000, // Exceeds register budget
+        latency_us: 15.0,           // Exceeds P99 target
+        registers_used: 70000,      // Exceeds register budget
         shared_memory_used: 200000, // Exceeds shmem ceiling
-        warps_used: 70, // Exceeds warp slots
+        warps_used: 70,             // Exceeds warp slots
         threads_used: 3000,
         success: true,
         coalescing_ratio: 0.3, // Below coalescing threshold
-        warp_occupancy: 0.1, // Below occupancy threshold
+        warp_occupancy: 0.1,   // Below occupancy threshold
         temperature_celsius: Some(88),
         timestamp: 1002,
     };
@@ -1388,7 +1379,10 @@ pub fn run_demo() {
     println!("  Kernels compiled: {}", final_state.kernels_compiled);
     println!("  Active bridges: {}", final_state.active_bridges);
     println!("  Total violations: {}", final_state.total_violations);
-    println!("  Fibers flagged for re-opt: {}", final_state.fibers_flagged_for_reopt);
+    println!(
+        "  Fibers flagged for re-opt: {}",
+        final_state.fibers_flagged_for_reopt
+    );
     println!("  Total executions: {}", final_state.total_executions);
 
     println!("\nDemonstration complete.");
@@ -1626,7 +1620,7 @@ mod tests {
         let record = KernelExecutionRecord {
             task_id: "formula_eval".into(),
             latency_us: 50.0,
-            registers_used: 200000, // Way over limit
+            registers_used: 200000,     // Way over limit
             shared_memory_used: 500000, // Way over limit
             warps_used: 100,
             threads_used: 5000,
@@ -1751,10 +1745,7 @@ mod tests {
             extract_constraint_name("register_budget: exceeded by 50%"),
             "register_budget"
         );
-        assert_eq!(
-            extract_constraint_name("no colon here"),
-            "no colon here"
-        );
+        assert_eq!(extract_constraint_name("no colon here"), "no colon here");
     }
 
     #[test]

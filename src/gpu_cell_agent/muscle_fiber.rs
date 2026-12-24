@@ -261,7 +261,12 @@ impl MuscleFiber {
     }
 
     /// Calculate the theoretical occupancy on a given SM.
-    pub fn theoretical_occupancy(&self, sm_registers: u32, sm_shared_mem: u32, sm_max_threads: u32) -> f64 {
+    pub fn theoretical_occupancy(
+        &self,
+        sm_registers: u32,
+        sm_shared_mem: u32,
+        sm_max_threads: u32,
+    ) -> f64 {
         // Threads limited by registers.
         let threads_by_regs = sm_registers
             .checked_div(self.registers_per_thread)
@@ -316,7 +321,8 @@ impl FiberRegistry {
 
     /// Register a fiber.
     pub fn register(&mut self, fiber: MuscleFiber) {
-        self.fibers.insert(fiber.fiber_type.as_str().to_string(), fiber);
+        self.fibers
+            .insert(fiber.fiber_type.as_str().to_string(), fiber);
     }
 
     /// Get a fiber by type name.
@@ -397,10 +403,22 @@ mod tests {
     #[test]
     fn test_fiber_recommendation() {
         let registry = FiberRegistry::default_fibers();
-        assert_eq!(registry.recommend_fiber(false, false, false, 1), "cell_update");
-        assert_eq!(registry.recommend_fiber(true, false, false, 1), "crdt_merge");
-        assert_eq!(registry.recommend_fiber(false, true, false, 1), "formula_eval");
-        assert_eq!(registry.recommend_fiber(false, false, true, 2000), "batch_process");
+        assert_eq!(
+            registry.recommend_fiber(false, false, false, 1),
+            "cell_update"
+        );
+        assert_eq!(
+            registry.recommend_fiber(true, false, false, 1),
+            "crdt_merge"
+        );
+        assert_eq!(
+            registry.recommend_fiber(false, true, false, 1),
+            "formula_eval"
+        );
+        assert_eq!(
+            registry.recommend_fiber(false, false, true, 2000),
+            "batch_process"
+        );
     }
 
     #[test]

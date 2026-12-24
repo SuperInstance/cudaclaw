@@ -203,7 +203,11 @@ impl RamifiedRole {
             }
             if fiber.registers_per_thread > 0 {
                 let total_regs = fiber.registers_per_thread * fiber.block_size;
-                if let Some(bound) = self.constraints.resource_bounds.get("resource.register_budget") {
+                if let Some(bound) = self
+                    .constraints
+                    .resource_bounds
+                    .get("resource.register_budget")
+                {
                     if let DnaBoundValue::IntMax(max) = &bound.value {
                         if total_regs as u64 > *max {
                             issues.push(format!(
@@ -274,10 +278,16 @@ impl RamifiedRole {
         println!("\n  --- Hardware Fingerprint ---");
         self.hardware.print_summary();
 
-        println!("\n  --- Constraint Mappings ({} bounds) ---", self.constraints.resource_bounds.len());
+        println!(
+            "\n  --- Constraint Mappings ({} bounds) ---",
+            self.constraints.resource_bounds.len()
+        );
         self.constraints.print_summary();
 
-        println!("\n  --- Muscle Fibers ({} tasks) ---", self.muscle_fibers.fibers.len());
+        println!(
+            "\n  --- Muscle Fibers ({} tasks) ---",
+            self.muscle_fibers.fibers.len()
+        );
         self.muscle_fibers.print_summary();
 
         println!("\n  --- Exhaustion Metrics ---");
@@ -632,7 +642,9 @@ impl DnaHardwareFingerprint {
         let device = cust::device::Device::get(device_index).ok()?;
 
         // Static Traits
-        let gpu_name = device.name().unwrap_or_else(|_| "Unknown CUDA Device".into());
+        let gpu_name = device
+            .name()
+            .unwrap_or_else(|_| "Unknown CUDA Device".into());
         let cc_major = device
             .get_attribute(cust::device::DeviceAttribute::ComputeCapabilityMajor)
             .unwrap_or(0) as u32;
@@ -893,41 +905,87 @@ impl DnaHardwareFingerprint {
     pub fn print_summary(&self) {
         println!("  GPU              : {}", self.gpu_name);
         println!("  Architecture     : {}", self.architecture);
-        println!("  Compute Cap.     : {} (major={}, minor={})",
-            self.compute_capability, self.compute_capability_major, self.compute_capability_minor);
+        println!(
+            "  Compute Cap.     : {} (major={}, minor={})",
+            self.compute_capability, self.compute_capability_major, self.compute_capability_minor
+        );
         println!("  SMs              : {}", self.sm_count);
         println!("  Registers/SM     : {}", self.registers_per_sm);
         println!("  Regs/Block (max) : {}", self.max_registers_per_block);
-        println!("  Shared Mem/Block : {} KB", self.max_shared_memory_per_block / 1024);
-        println!("  Shared Mem/SM    : {} KB", self.max_shared_memory_per_sm / 1024);
-        println!("  L1 Cache/SM      : {} KB", self.l1_cache_size_bytes / 1024);
-        println!("  L2 Cache         : {} MB", self.l2_cache_size_bytes / (1024 * 1024));
+        println!(
+            "  Shared Mem/Block : {} KB",
+            self.max_shared_memory_per_block / 1024
+        );
+        println!(
+            "  Shared Mem/SM    : {} KB",
+            self.max_shared_memory_per_sm / 1024
+        );
+        println!(
+            "  L1 Cache/SM      : {} KB",
+            self.l1_cache_size_bytes / 1024
+        );
+        println!(
+            "  L2 Cache         : {} MB",
+            self.l2_cache_size_bytes / (1024 * 1024)
+        );
         println!("  Warp Size        : {}", self.warp_size);
         println!("  Max Warps/SM     : {}", self.max_warps_per_sm);
-        println!("  Global Memory    : {} GB", self.global_memory_bytes / (1024 * 1024 * 1024));
-        println!("  L1 Hit Latency   : {:.1} ns", self.memory_latency.l1_hit_ns);
-        println!("  Warp Switch      : {:.1} ns", self.warp_latency.warp_switch_overhead_ns);
-        println!("  CAS Contention   : {:.1}x sensitivity",
-            self.atomic_throughput.contention_sensitivity_ratio);
-        println!("  PCIe             : Gen{} x{} ({:.1} GB/s peak)",
-            self.pcie.pcie_gen, self.pcie.pcie_width, self.pcie.theoretical_bandwidth_gbps);
+        println!(
+            "  Global Memory    : {} GB",
+            self.global_memory_bytes / (1024 * 1024 * 1024)
+        );
+        println!(
+            "  L1 Hit Latency   : {:.1} ns",
+            self.memory_latency.l1_hit_ns
+        );
+        println!(
+            "  Warp Switch      : {:.1} ns",
+            self.warp_latency.warp_switch_overhead_ns
+        );
+        println!(
+            "  CAS Contention   : {:.1}x sensitivity",
+            self.atomic_throughput.contention_sensitivity_ratio
+        );
+        println!(
+            "  PCIe             : Gen{} x{} ({:.1} GB/s peak)",
+            self.pcie.pcie_gen, self.pcie.pcie_width, self.pcie.theoretical_bandwidth_gbps
+        );
         println!("  Simulated        : {}", self.is_simulated);
 
         if let Some(ref probe) = self.probe_results {
             println!("\n  --- Probe Results (Dynamic) ---");
             println!("  Probe Duration   : {:.1} ms", probe.probe_duration_ms);
-            println!("  Global Mem RTT   : {:.1} ns", probe.memory_latency_probe.global_memory_rtt_ns);
-            println!("  Shared Mem RTT   : {:.1} ns", probe.memory_latency_probe.shared_memory_rtt_ns);
-            println!("  Global/Shared    : {:.1}x", probe.memory_latency_probe.global_to_shared_ratio);
-            println!("  FP32 Throughput  : {:.2e} ops/s ({:.1} GFLOPS)",
+            println!(
+                "  Global Mem RTT   : {:.1} ns",
+                probe.memory_latency_probe.global_memory_rtt_ns
+            );
+            println!(
+                "  Shared Mem RTT   : {:.1} ns",
+                probe.memory_latency_probe.shared_memory_rtt_ns
+            );
+            println!(
+                "  Global/Shared    : {:.1}x",
+                probe.memory_latency_probe.global_to_shared_ratio
+            );
+            println!(
+                "  FP32 Throughput  : {:.2e} ops/s ({:.1} GFLOPS)",
                 probe.compute_throughput_probe.fp32_ops_per_sec,
-                probe.compute_throughput_probe.fp32_gflops);
-            println!("  CAS 32-thread    : {:.2e} ops/s",
-                probe.atomic_contention_probe.cas_32_thread_same_addr_ops_per_sec);
-            println!("  CAS uncontended  : {:.2e} ops/s",
-                probe.atomic_contention_probe.cas_uncontended_ops_per_sec);
-            println!("  Contention Ratio : {:.1}x",
-                probe.atomic_contention_probe.contention_slowdown_ratio);
+                probe.compute_throughput_probe.fp32_gflops
+            );
+            println!(
+                "  CAS 32-thread    : {:.2e} ops/s",
+                probe
+                    .atomic_contention_probe
+                    .cas_32_thread_same_addr_ops_per_sec
+            );
+            println!(
+                "  CAS uncontended  : {:.2e} ops/s",
+                probe.atomic_contention_probe.cas_uncontended_ops_per_sec
+            );
+            println!(
+                "  Contention Ratio : {:.1}x",
+                probe.atomic_contention_probe.contention_slowdown_ratio
+            );
         }
     }
 }
@@ -978,14 +1036,18 @@ impl NeedsRebranding {
         println!("\n{}", "!".repeat(64));
         println!("  NEEDS REBRANDING: {:?}", self.reason);
         println!("{}", "!".repeat(64));
-        println!("  Saved GPU   : {} (cc {}.{})",
+        println!(
+            "  Saved GPU   : {} (cc {}.{})",
             self.saved_fingerprint.gpu_name,
             self.saved_fingerprint.compute_capability_major,
-            self.saved_fingerprint.compute_capability_minor);
-        println!("  Current GPU : {} (cc {}.{})",
+            self.saved_fingerprint.compute_capability_minor
+        );
+        println!(
+            "  Current GPU : {} (cc {}.{})",
             self.current_fingerprint.gpu_name,
             self.current_fingerprint.compute_capability_major,
-            self.current_fingerprint.compute_capability_minor);
+            self.current_fingerprint.compute_capability_minor
+        );
         if !self.incompatibilities.is_empty() {
             println!("  Issues:");
             for issue in &self.incompatibilities {
@@ -1080,8 +1142,9 @@ impl CudaclawIdentity {
         let path = project_root.join(".cudaclaw").join("identity.json");
         let json = std::fs::read_to_string(&path)
             .map_err(|e| DnaError::Io(format!("Failed to read identity.json: {}", e)))?;
-        let identity: CudaclawIdentity = serde_json::from_str(&json)
-            .map_err(|e| DnaError::Serialization(format!("Failed to parse identity.json: {}", e)))?;
+        let identity: CudaclawIdentity = serde_json::from_str(&json).map_err(|e| {
+            DnaError::Serialization(format!("Failed to parse identity.json: {}", e))
+        })?;
         Ok(identity)
     }
 
@@ -1151,9 +1214,14 @@ impl CudaclawIdentity {
         if !self.rebrand_history.is_empty() {
             println!("\n  --- Rebrand History ---");
             for (i, record) in self.rebrand_history.iter().enumerate() {
-                println!("  [{}] {} — {:?}: {} -> {}",
-                    i + 1, format_epoch(record.timestamp),
-                    record.reason, record.old_gpu, record.new_gpu);
+                println!(
+                    "  [{}] {} — {:?}: {} -> {}",
+                    i + 1,
+                    format_epoch(record.timestamp),
+                    record.reason,
+                    record.old_gpu,
+                    record.new_gpu
+                );
             }
         }
         println!("{}", "=".repeat(64));
@@ -1246,25 +1314,33 @@ pub struct SmNutrientPool {
 impl SmNutrientPool {
     /// Register utilization (0.0–1.0).
     pub fn register_utilization(&self) -> f64 {
-        if self.total_registers == 0 { return 0.0; }
+        if self.total_registers == 0 {
+            return 0.0;
+        }
         self.used_registers as f64 / self.total_registers as f64
     }
 
     /// Shared memory utilization (0.0–1.0).
     pub fn shared_memory_utilization(&self) -> f64 {
-        if self.total_shared_memory_bytes == 0 { return 0.0; }
+        if self.total_shared_memory_bytes == 0 {
+            return 0.0;
+        }
         self.used_shared_memory_bytes as f64 / self.total_shared_memory_bytes as f64
     }
 
     /// Warp slot utilization (0.0–1.0).
     pub fn warp_utilization(&self) -> f64 {
-        if self.total_warp_slots == 0 { return 0.0; }
+        if self.total_warp_slots == 0 {
+            return 0.0;
+        }
         self.used_warp_slots as f64 / self.total_warp_slots as f64
     }
 
     /// Thread utilization (0.0–1.0).
     pub fn thread_utilization(&self) -> f64 {
-        if self.total_threads == 0 { return 0.0; }
+        if self.total_threads == 0 {
+            return 0.0;
+        }
         self.used_threads as f64 / self.total_threads as f64
     }
 
@@ -1272,7 +1348,8 @@ impl SmNutrientPool {
     /// all resource dimensions. A score of 0.0 means at least one
     /// resource is fully exhausted.
     pub fn nutrient_score(&self) -> f64 {
-        let max_util = self.register_utilization()
+        let max_util = self
+            .register_utilization()
             .max(self.shared_memory_utilization())
             .max(self.warp_utilization())
             .max(self.thread_utilization());
@@ -1286,10 +1363,15 @@ impl SmNutrientPool {
         let wu = self.warp_utilization();
         let tu = self.thread_utilization();
         let max = ru.max(su).max(wu).max(tu);
-        if (max - ru).abs() < f64::EPSILON { "registers" }
-        else if (max - su).abs() < f64::EPSILON { "shared_memory" }
-        else if (max - wu).abs() < f64::EPSILON { "warp_slots" }
-        else { "threads" }
+        if (max - ru).abs() < f64::EPSILON {
+            "registers"
+        } else if (max - su).abs() < f64::EPSILON {
+            "shared_memory"
+        } else if (max - wu).abs() < f64::EPSILON {
+            "warp_slots"
+        } else {
+            "threads"
+        }
     }
 }
 
@@ -1331,7 +1413,6 @@ pub struct ResourceSoil {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExhaustPolicy {
     // ── Register pressure ──
-
     /// Register utilization above this triggers a Prune event (0.0–1.0).
     /// Default: 0.85 (85% of per-SM register file consumed).
     pub register_prune_threshold: f64,
@@ -1341,7 +1422,6 @@ pub struct ExhaustPolicy {
     pub register_hard_ceiling: f64,
 
     // ── Shared memory pressure ──
-
     /// Shared memory utilization above this triggers Prune (0.0–1.0).
     pub shmem_prune_threshold: f64,
 
@@ -1349,12 +1429,10 @@ pub struct ExhaustPolicy {
     pub shmem_hard_ceiling: f64,
 
     // ── Warp pressure ──
-
     /// Warp occupancy above this triggers Branch (migrate to another SM).
     pub warp_branch_threshold: f64,
 
     // ── Thermal pressure (via NVML) ──
-
     /// GPU temperature (°C) above which agents are throttled.
     /// Default: 80°C — conservative to prevent GPU boost clock drops.
     pub thermal_throttle_celsius: f64,
@@ -1369,18 +1447,15 @@ pub struct ExhaustPolicy {
     pub power_throttle_watts: f64,
 
     // ── Latency pressure ──
-
     /// P99 latency (µs) above which the system prunes the offending fiber.
     pub latency_prune_us: f64,
 
     // ── Nutrient floor ──
-
     /// Per-SM nutrient score below which corrective action is required.
     /// Default: 0.15 (only 15% headroom remaining).
     pub nutrient_critical_floor: f64,
 
     // ── Cooldowns ──
-
     /// Minimum milliseconds between successive prune actions on the same agent.
     pub prune_cooldown_ms: u64,
 
@@ -1401,7 +1476,8 @@ impl ExhaustPolicy {
     ) -> Self {
         // Register threshold: constraint's register_budget / registers_per_sm
         let register_prune = if hw.registers_per_sm > 0 {
-            let budget = constraints.resource_bounds
+            let budget = constraints
+                .resource_bounds
                 .get("resource.register_budget")
                 .and_then(|b| match &b.value {
                     DnaBoundValue::IntMax(v) => Some(*v as f64),
@@ -1415,7 +1491,8 @@ impl ExhaustPolicy {
 
         // Shared memory threshold: constraint's ceiling / max_shmem_per_sm
         let shmem_prune = if hw.max_shared_memory_per_sm > 0 {
-            let ceiling = constraints.resource_bounds
+            let ceiling = constraints
+                .resource_bounds
                 .get("resource.shared_memory_ceiling")
                 .and_then(|b| match &b.value {
                     DnaBoundValue::IntMax(v) => Some(*v as f64),
@@ -1429,7 +1506,8 @@ impl ExhaustPolicy {
 
         // Warp branch: constraint's warp_slot_limit / max_warps_per_sm
         let warp_branch = if hw.max_warps_per_sm > 0 {
-            let limit = constraints.resource_bounds
+            let limit = constraints
+                .resource_bounds
                 .get("resource.warp_slot_limit")
                 .and_then(|b| match &b.value {
                     DnaBoundValue::IntMax(v) => Some(*v as f64),
@@ -1442,7 +1520,8 @@ impl ExhaustPolicy {
         };
 
         // Latency from constraint
-        let latency_prune = constraints.resource_bounds
+        let latency_prune = constraints
+            .resource_bounds
             .get("latency.p99_rtt_ceiling")
             .and_then(|b| match &b.value {
                 DnaBoundValue::FloatMax(v) => Some(*v),
@@ -1451,7 +1530,8 @@ impl ExhaustPolicy {
             .unwrap_or(8.0);
 
         // Nutrient floor from biological constraint
-        let nutrient_floor = constraints.resource_bounds
+        let nutrient_floor = constraints
+            .resource_bounds
             .get("biological.nutrient_floor")
             .and_then(|b| match &b.value {
                 DnaBoundValue::FloatMin(v) => Some(*v),
@@ -1460,7 +1540,8 @@ impl ExhaustPolicy {
             .unwrap_or(0.15);
 
         // Prune cooldown from constraint
-        let prune_cooldown = constraints.resource_bounds
+        let prune_cooldown = constraints
+            .resource_bounds
             .get("biological.prune_cooldown_ms")
             .and_then(|b| match &b.value {
                 DnaBoundValue::FloatMin(v) => Some(*v as u64),
@@ -1469,7 +1550,8 @@ impl ExhaustPolicy {
             .unwrap_or(100);
 
         // Branch hysteresis from constraint
-        let branch_hysteresis = constraints.resource_bounds
+        let branch_hysteresis = constraints
+            .resource_bounds
             .get("biological.branch_hysteresis_ms")
             .and_then(|b| match &b.value {
                 DnaBoundValue::FloatMin(v) => Some(*v as u64),
@@ -1570,7 +1652,11 @@ pub enum PruningAction {
     /// Migrate the agent to a different SM.
     BranchAgent { agent_id: String, target_sm: u32 },
     /// Rate-limit the agent temporarily.
-    ThrottleAgent { agent_id: String, factor: f64, duration_ms: u64 },
+    ThrottleAgent {
+        agent_id: String,
+        factor: f64,
+        duration_ms: u64,
+    },
     /// Reclaim resources from an idle agent.
     HarvestAgent { agent_id: String },
     /// Throttle ALL agents on this SM (thermal emergency).
@@ -1641,15 +1727,20 @@ impl ResourceSoil {
         warp_slots: u32,
         threads: u32,
     ) -> Result<(), String> {
-        let pool = self.sm_pools.get_mut(sm_index as usize)
+        let pool = self
+            .sm_pools
+            .get_mut(sm_index as usize)
             .ok_or_else(|| format!("SM index {} out of range", sm_index))?;
 
         // Check register hard ceiling
-        let new_reg_util = (pool.used_registers + registers) as f64 / pool.total_registers.max(1) as f64;
+        let new_reg_util =
+            (pool.used_registers + registers) as f64 / pool.total_registers.max(1) as f64;
         if new_reg_util > self.exhaust_policy.register_hard_ceiling {
             return Err(format!(
                 "Register hard ceiling exceeded on SM {}: {:.1}% > {:.1}%",
-                sm_index, new_reg_util * 100.0, self.exhaust_policy.register_hard_ceiling * 100.0
+                sm_index,
+                new_reg_util * 100.0,
+                self.exhaust_policy.register_hard_ceiling * 100.0
             ));
         }
 
@@ -1659,7 +1750,9 @@ impl ResourceSoil {
         if new_shmem_util > self.exhaust_policy.shmem_hard_ceiling {
             return Err(format!(
                 "Shared memory hard ceiling exceeded on SM {}: {:.1}% > {:.1}%",
-                sm_index, new_shmem_util * 100.0, self.exhaust_policy.shmem_hard_ceiling * 100.0
+                sm_index,
+                new_shmem_util * 100.0,
+                self.exhaust_policy.shmem_hard_ceiling * 100.0
             ));
         }
 
@@ -1682,7 +1775,9 @@ impl ResourceSoil {
     ) {
         if let Some(pool) = self.sm_pools.get_mut(sm_index as usize) {
             pool.used_registers = pool.used_registers.saturating_sub(registers);
-            pool.used_shared_memory_bytes = pool.used_shared_memory_bytes.saturating_sub(shared_memory_bytes);
+            pool.used_shared_memory_bytes = pool
+                .used_shared_memory_bytes
+                .saturating_sub(shared_memory_bytes);
             pool.used_warp_slots = pool.used_warp_slots.saturating_sub(warp_slots);
             pool.used_threads = pool.used_threads.saturating_sub(threads);
             self.last_updated = now_epoch();
@@ -1800,9 +1895,14 @@ impl ResourceSoil {
     /// Find the SM with the highest nutrient score (most headroom),
     /// excluding a given SM index.
     fn least_loaded_sm_excluding(&self, exclude: u32) -> u32 {
-        self.sm_pools.iter()
+        self.sm_pools
+            .iter()
             .filter(|p| p.sm_index != exclude)
-            .max_by(|a, b| a.nutrient_score().partial_cmp(&b.nutrient_score()).unwrap_or(std::cmp::Ordering::Equal))
+            .max_by(|a, b| {
+                a.nutrient_score()
+                    .partial_cmp(&b.nutrient_score())
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
             .map(|p| p.sm_index)
             .unwrap_or(0)
     }
@@ -1822,8 +1922,11 @@ impl ResourceSoil {
         let pool = match self.sm_pools.get(sm_index as usize) {
             Some(p) => p,
             None => {
-                violations.push(format!("SM {} does not exist (GPU has {} SMs)",
-                    sm_index, self.sm_pools.len()));
+                violations.push(format!(
+                    "SM {} does not exist (GPU has {} SMs)",
+                    sm_index,
+                    self.sm_pools.len()
+                ));
                 return violations;
             }
         };
@@ -1835,8 +1938,11 @@ impl ResourceSoil {
                 if total_regs_needed as u64 > *max {
                     violations.push(format!(
                         "Fiber '{}' needs {} registers ({}×{}) but constraint budget is {}",
-                        fiber.name, total_regs_needed,
-                        fiber.registers_per_thread, fiber.block_size, max
+                        fiber.name,
+                        total_regs_needed,
+                        fiber.registers_per_thread,
+                        fiber.block_size,
+                        max
                     ));
                 }
             }
@@ -1852,7 +1958,10 @@ impl ResourceSoil {
         }
 
         // Check shared memory against constraint
-        if let Some(bound) = constraints.resource_bounds.get("resource.shared_memory_ceiling") {
+        if let Some(bound) = constraints
+            .resource_bounds
+            .get("resource.shared_memory_ceiling")
+        {
             if let DnaBoundValue::IntMax(max) = &bound.value {
                 if fiber.shared_memory_bytes as u64 > *max {
                     violations.push(format!(
@@ -1864,7 +1973,8 @@ impl ResourceSoil {
         }
 
         // Check against physical shared memory
-        let remaining_shmem = pool.total_shared_memory_bytes
+        let remaining_shmem = pool
+            .total_shared_memory_bytes
             .saturating_sub(pool.used_shared_memory_bytes);
         if fiber.shared_memory_bytes > remaining_shmem {
             violations.push(format!(
@@ -1919,14 +2029,17 @@ impl ResourceSoil {
 
     /// Average nutrient score across all SMs.
     pub fn average_nutrient_score(&self) -> f64 {
-        if self.sm_pools.is_empty() { return 1.0; }
+        if self.sm_pools.is_empty() {
+            return 1.0;
+        }
         let total: f64 = self.sm_pools.iter().map(|p| p.nutrient_score()).sum();
         total / self.sm_pools.len() as f64
     }
 
     /// Number of SMs below the critical nutrient floor.
     pub fn critical_sm_count(&self) -> usize {
-        self.sm_pools.iter()
+        self.sm_pools
+            .iter()
             .filter(|p| p.nutrient_score() < self.exhaust_policy.nutrient_critical_floor)
             .count()
     }
@@ -1946,20 +2059,54 @@ impl ResourceSoil {
         println!("  Throttling       : {}", self.is_thermal_throttling);
 
         println!("\n  --- Exhaust Policy ---");
-        println!("    Register prune  : {:.0}%", self.exhaust_policy.register_prune_threshold * 100.0);
-        println!("    Register ceiling: {:.0}%", self.exhaust_policy.register_hard_ceiling * 100.0);
-        println!("    Shmem prune     : {:.0}%", self.exhaust_policy.shmem_prune_threshold * 100.0);
-        println!("    Shmem ceiling   : {:.0}%", self.exhaust_policy.shmem_hard_ceiling * 100.0);
-        println!("    Warp branch     : {:.0}%", self.exhaust_policy.warp_branch_threshold * 100.0);
-        println!("    Thermal throttle: {:.0}°C", self.exhaust_policy.thermal_throttle_celsius);
-        println!("    Thermal emerg.  : {:.0}°C", self.exhaust_policy.thermal_emergency_celsius);
-        println!("    Power throttle  : {:.0}W", self.exhaust_policy.power_throttle_watts);
-        println!("    Latency prune   : {:.1}µs", self.exhaust_policy.latency_prune_us);
-        println!("    Nutrient floor  : {:.0}%", self.exhaust_policy.nutrient_critical_floor * 100.0);
+        println!(
+            "    Register prune  : {:.0}%",
+            self.exhaust_policy.register_prune_threshold * 100.0
+        );
+        println!(
+            "    Register ceiling: {:.0}%",
+            self.exhaust_policy.register_hard_ceiling * 100.0
+        );
+        println!(
+            "    Shmem prune     : {:.0}%",
+            self.exhaust_policy.shmem_prune_threshold * 100.0
+        );
+        println!(
+            "    Shmem ceiling   : {:.0}%",
+            self.exhaust_policy.shmem_hard_ceiling * 100.0
+        );
+        println!(
+            "    Warp branch     : {:.0}%",
+            self.exhaust_policy.warp_branch_threshold * 100.0
+        );
+        println!(
+            "    Thermal throttle: {:.0}°C",
+            self.exhaust_policy.thermal_throttle_celsius
+        );
+        println!(
+            "    Thermal emerg.  : {:.0}°C",
+            self.exhaust_policy.thermal_emergency_celsius
+        );
+        println!(
+            "    Power throttle  : {:.0}W",
+            self.exhaust_policy.power_throttle_watts
+        );
+        println!(
+            "    Latency prune   : {:.1}µs",
+            self.exhaust_policy.latency_prune_us
+        );
+        println!(
+            "    Nutrient floor  : {:.0}%",
+            self.exhaust_policy.nutrient_critical_floor * 100.0
+        );
 
         // Show first 5 SMs and last SM
         let show_count = 5.min(self.sm_pools.len());
-        println!("\n  --- SM Nutrient Pools (showing {}/{}) ---", show_count, self.sm_pools.len());
+        println!(
+            "\n  --- SM Nutrient Pools (showing {}/{}) ---",
+            show_count,
+            self.sm_pools.len()
+        );
         for pool in self.sm_pools.iter().take(show_count) {
             println!("    SM {:>3}: regs={:.0}% shmem={:.0}% warps={:.0}% threads={:.0}% | nutrient={:.2} [{}]",
                 pool.sm_index,
@@ -1972,7 +2119,10 @@ impl ResourceSoil {
             );
         }
         if self.sm_pools.len() > show_count {
-            println!("    ... ({} more SMs) ...", self.sm_pools.len() - show_count);
+            println!(
+                "    ... ({} more SMs) ...",
+                self.sm_pools.len() - show_count
+            );
             if let Some(last) = self.sm_pools.last() {
                 println!("    SM {:>3}: regs={:.0}% shmem={:.0}% warps={:.0}% threads={:.0}% | nutrient={:.2} [{}]",
                     last.sm_index,
@@ -2175,16 +2325,21 @@ impl HardwareProbe {
         // Probe 1: Memory Latency
         println!("  [1/3] Memory Latency Probe (Global vs. Shared RTT)...");
         let mem_result = self.probe_memory_latency();
-        println!("         Global: {:.1} ns | Shared: {:.1} ns | Ratio: {:.1}x | {:.1}ms",
-            mem_result.global_memory_rtt_ns, mem_result.shared_memory_rtt_ns,
-            mem_result.global_to_shared_ratio, mem_result.duration_ms);
+        println!(
+            "         Global: {:.1} ns | Shared: {:.1} ns | Ratio: {:.1}x | {:.1}ms",
+            mem_result.global_memory_rtt_ns,
+            mem_result.shared_memory_rtt_ns,
+            mem_result.global_to_shared_ratio,
+            mem_result.duration_ms
+        );
 
         // Probe 2: Compute Throughput
         println!("  [2/3] Compute Throughput Probe (FP32 ops/sec)...");
         let compute_result = self.probe_compute_throughput();
-        println!("         {:.2e} ops/s ({:.1} GFLOPS) | {:.1}ms",
-            compute_result.fp32_ops_per_sec, compute_result.fp32_gflops,
-            compute_result.duration_ms);
+        println!(
+            "         {:.2e} ops/s ({:.1} GFLOPS) | {:.1}ms",
+            compute_result.fp32_ops_per_sec, compute_result.fp32_gflops, compute_result.duration_ms
+        );
 
         // Probe 3: Atomic Contention
         println!("  [3/3] Atomic Contention Probe (32-thread CAS)...");
@@ -2216,10 +2371,17 @@ impl HardwareProbe {
                 pr.memory_latency_probe.shared_memory_rtt_ns;
             self.fingerprint.atomic_throughput.cas_zero_contention_ops =
                 pr.atomic_contention_probe.cas_uncontended_ops_per_sec;
-            self.fingerprint.atomic_throughput.cas_warp_contention_ops =
-                pr.atomic_contention_probe.cas_32_thread_same_addr_ops_per_sec;
-            if pr.atomic_contention_probe.cas_32_thread_same_addr_ops_per_sec > 0.0 {
-                self.fingerprint.atomic_throughput.contention_sensitivity_ratio =
+            self.fingerprint.atomic_throughput.cas_warp_contention_ops = pr
+                .atomic_contention_probe
+                .cas_32_thread_same_addr_ops_per_sec;
+            if pr
+                .atomic_contention_probe
+                .cas_32_thread_same_addr_ops_per_sec
+                > 0.0
+            {
+                self.fingerprint
+                    .atomic_throughput
+                    .contention_sensitivity_ratio =
                     pr.atomic_contention_probe.contention_slowdown_ratio;
             }
         }
@@ -2309,8 +2471,14 @@ impl HardwareProbe {
         let (scaled_global, scaled_shared) = if self.fingerprint.is_simulated {
             // Use fingerprint values directly for simulated hardware
             (
-                self.fingerprint.memory_latency.global_memory_ns.max(global_rtt_ns),
-                self.fingerprint.memory_latency.shared_memory_ns.max(shared_rtt_ns.min(global_rtt_ns)),
+                self.fingerprint
+                    .memory_latency
+                    .global_memory_ns
+                    .max(global_rtt_ns),
+                self.fingerprint
+                    .memory_latency
+                    .shared_memory_ns
+                    .max(shared_rtt_ns.min(global_rtt_ns)),
             )
         } else {
             (global_rtt_ns, shared_rtt_ns)
@@ -2367,7 +2535,8 @@ impl HardwareProbe {
         // Scale to GPU: use the fingerprint's SM count and clock rate to
         // estimate theoretical peak FP32 throughput, then use the CPU
         // measurement as a scaling baseline.
-        let gpu_fp32_ops_per_sec = if self.fingerprint.is_simulated && self.fingerprint.sm_count > 0 {
+        let gpu_fp32_ops_per_sec = if self.fingerprint.is_simulated && self.fingerprint.sm_count > 0
+        {
             // Theoretical peak: SMs * FP32_cores_per_SM * 2 (FMA) * clock_Hz
             // Ada Lovelace: 128 FP32 cores per SM
             let fp32_cores_per_sm: u64 = match self.fingerprint.compute_capability_major {
@@ -2381,7 +2550,7 @@ impl HardwareProbe {
                 * 2.0  // FMA = 2 FP ops
                 * self.fingerprint.core_clock_mhz as f64
                 * 1_000_000.0; // MHz to Hz
-            // Sustained is typically 70-85% of theoretical
+                               // Sustained is typically 70-85% of theoretical
             theoretical_peak * 0.78
         } else if self.fingerprint.sm_count > 0 {
             // Real hardware: scale CPU measurement by parallelism factor
@@ -2515,7 +2684,11 @@ impl HardwareProbe {
             };
             // GPU contention is typically worse: apply a 2-3x multiplier
             let gpu_ratio = measured_ratio * 2.5;
-            let uc = self.fingerprint.atomic_throughput.cas_zero_contention_ops.max(uncontended_ops_per_sec);
+            let uc = self
+                .fingerprint
+                .atomic_throughput
+                .cas_zero_contention_ops
+                .max(uncontended_ops_per_sec);
             let c = uc / gpu_ratio;
             (c, uc)
         } else {
@@ -2545,11 +2718,10 @@ impl HardwareProbe {
 /// probe results.
 pub fn probe_hardware(device_index: u32) -> DnaHardwareFingerprint {
     #[cfg(feature = "cuda")]
-    let fingerprint = DnaHardwareFingerprint::from_cust_device(device_index)
-        .unwrap_or_else(|| {
-            println!("  No CUDA device found — using simulated RTX 4090 profile");
-            DnaHardwareFingerprint::rtx4090_simulated()
-        });
+    let fingerprint = DnaHardwareFingerprint::from_cust_device(device_index).unwrap_or_else(|| {
+        println!("  No CUDA device found — using simulated RTX 4090 profile");
+        DnaHardwareFingerprint::rtx4090_simulated()
+    });
     #[cfg(not(feature = "cuda"))]
     let fingerprint = {
         let _ = device_index;
@@ -2680,7 +2852,8 @@ impl DnaConstraintMappings {
             "resource.shared_memory_ceiling".into(),
             DnaConstraintBound {
                 name: "Shared Memory Ceiling per Agent".into(),
-                description: "Maximum shared memory (bytes) an agent may request on a single SM.".into(),
+                description: "Maximum shared memory (bytes) an agent may request on a single SM."
+                    .into(),
                 category: DnaConstraintCategory::Resource,
                 severity: DnaConstraintSeverity::Critical,
                 value: DnaBoundValue::IntMax(49152),
@@ -2907,8 +3080,13 @@ impl DnaConstraintMappings {
                         DnaConstraintSeverity::Warning => "WARN",
                         DnaConstraintSeverity::Info => "INFO",
                     };
-                    println!("      {} [{}] {} = {}",
-                        id, sev, bound.name, bound.value.describe());
+                    println!(
+                        "      {} [{}] {} = {}",
+                        id,
+                        sev,
+                        bound.name,
+                        bound.value.describe()
+                    );
                 }
             }
         }
@@ -2940,7 +3118,6 @@ pub struct DnaMuscleFiber {
     pub description: String,
 
     // ── Launch parameters ──
-
     /// Threads per block.
     pub block_size: u32,
 
@@ -2954,7 +3131,6 @@ pub struct DnaMuscleFiber {
     pub target_occupancy: f64,
 
     // ── Kernel behavior flags ──
-
     /// Whether this fiber uses PTX-level atomicCAS.
     pub uses_ptx_cas: bool,
 
@@ -2968,12 +3144,10 @@ pub struct DnaMuscleFiber {
     pub is_persistent: bool,
 
     // ── PTX / NVRTC source ──
-
     /// The kernel source — either pre-compiled PTX or CUDA C++.
     pub kernel_source: DnaKernelSource,
 
     // ── Performance expectations ──
-
     /// Expected P99 latency in microseconds.
     pub expected_p99_us: f64,
 
@@ -3226,9 +3400,14 @@ impl DnaMuscleFiberMap {
             println!(
                 "    {} [{}] — block={}, regs={}, shmem={} B, target_occ={:.0}%, \
                  source={}, P99={:.1} us",
-                id, f.name, f.block_size, f.registers_per_thread,
-                f.shared_memory_bytes, f.target_occupancy * 100.0,
-                source_type, f.expected_p99_us
+                id,
+                f.name,
+                f.block_size,
+                f.registers_per_thread,
+                f.shared_memory_bytes,
+                f.target_occupancy * 100.0,
+                source_type,
+                f.expected_p99_us
             );
         }
     }
@@ -3500,8 +3679,8 @@ impl DnaExhaustionMetrics {
     /// Update SM snapshots.
     pub fn update_sm_snapshots(&mut self, snapshots: Vec<DnaSmSnapshot>) {
         if !snapshots.is_empty() {
-            let avg_nutrient: f64 = snapshots.iter().map(|s| s.nutrient_score).sum::<f64>()
-                / snapshots.len() as f64;
+            let avg_nutrient: f64 =
+                snapshots.iter().map(|s| s.nutrient_score).sum::<f64>() / snapshots.len() as f64;
             self.aggregate.avg_nutrient_score = avg_nutrient;
 
             let critical = snapshots
@@ -3516,23 +3695,58 @@ impl DnaExhaustionMetrics {
     /// Print a summary.
     pub fn print_summary(&self) {
         println!("  Thresholds:");
-        println!("    Register prune  : {:.0}%", self.thresholds.register_prune_threshold * 100.0);
-        println!("    Shmem prune     : {:.0}%", self.thresholds.shmem_prune_threshold * 100.0);
-        println!("    Warp branch     : {:.0}%", self.thresholds.warp_branch_threshold * 100.0);
-        println!("    Nutrient floor  : {:.0}%", self.thresholds.nutrient_critical_floor * 100.0);
-        println!("    Thermal throttle: {:.0} C", self.thresholds.thermal_throttle_celsius);
-        println!("    Latency prune   : {:.1} us", self.thresholds.latency_prune_threshold_us);
+        println!(
+            "    Register prune  : {:.0}%",
+            self.thresholds.register_prune_threshold * 100.0
+        );
+        println!(
+            "    Shmem prune     : {:.0}%",
+            self.thresholds.shmem_prune_threshold * 100.0
+        );
+        println!(
+            "    Warp branch     : {:.0}%",
+            self.thresholds.warp_branch_threshold * 100.0
+        );
+        println!(
+            "    Nutrient floor  : {:.0}%",
+            self.thresholds.nutrient_critical_floor * 100.0
+        );
+        println!(
+            "    Thermal throttle: {:.0} C",
+            self.thresholds.thermal_throttle_celsius
+        );
+        println!(
+            "    Latency prune   : {:.1} us",
+            self.thresholds.latency_prune_threshold_us
+        );
         println!("  Aggregate:");
         println!("    Prunes          : {}", self.aggregate.total_prunes);
         println!("    Branches        : {}", self.aggregate.total_branches);
         println!("    Throttles       : {}", self.aggregate.total_throttles);
         println!("    Harvests        : {}", self.aggregate.total_harvests);
-        println!("    Peak Temp       : {:.1} C", self.aggregate.peak_temperature_c);
-        println!("    Avg Nutrient    : {:.2}", self.aggregate.avg_nutrient_score);
-        println!("    Critical Events : {}", self.aggregate.critical_sm_events);
+        println!(
+            "    Peak Temp       : {:.1} C",
+            self.aggregate.peak_temperature_c
+        );
+        println!(
+            "    Avg Nutrient    : {:.2}",
+            self.aggregate.avg_nutrient_score
+        );
+        println!(
+            "    Critical Events : {}",
+            self.aggregate.critical_sm_events
+        );
         println!("  Logs:");
-        println!("    Exhaust events  : {} / {}", self.exhaust_log.len(), self.max_exhaust_log_entries);
-        println!("    Thermal samples : {} / {}", self.thermal_log.len(), self.max_thermal_log_entries);
+        println!(
+            "    Exhaust events  : {} / {}",
+            self.exhaust_log.len(),
+            self.max_exhaust_log_entries
+        );
+        println!(
+            "    Thermal samples : {} / {}",
+            self.thermal_log.len(),
+            self.max_thermal_log_entries
+        );
         println!("    Mutations       : {}", self.mutation_log.len());
     }
 }
@@ -3592,7 +3806,10 @@ pub fn parse_dna_args(args: &[String]) -> Option<DnaCliAction> {
         "--validate" => Some(DnaCliAction::Validate),
         "--probe" => Some(DnaCliAction::Probe),
         "--export" => {
-            let path = args.get(1).cloned().unwrap_or_else(|| "instance.claw-dna".into());
+            let path = args
+                .get(1)
+                .cloned()
+                .unwrap_or_else(|| "instance.claw-dna".into());
             Some(DnaCliAction::Export(path))
         }
         "--import" => {
@@ -3637,8 +3854,14 @@ pub fn run_demo() {
     let mut dna = RamifiedRole::default_spreadsheet_engine();
     println!("  Created: {}", dna.name);
     println!("  Role: {}", dna.role);
-    println!("  Hardware: {} ({})", dna.hardware.gpu_name, dna.hardware.compute_capability);
-    println!("  Constraints: {} bounds", dna.constraints.resource_bounds.len());
+    println!(
+        "  Hardware: {} ({})",
+        dna.hardware.gpu_name, dna.hardware.compute_capability
+    );
+    println!(
+        "  Constraints: {} bounds",
+        dna.constraints.resource_bounds.len()
+    );
     println!("  Fibers: {} tasks", dna.muscle_fibers.fibers.len());
 
     // 2. Validate
@@ -3656,10 +3879,8 @@ pub fn run_demo() {
     // 3. Simulate ML mutation
     println!("\n--- Phase 3: Simulate ML Feedback Mutation ---");
     let old_val = "32768";
-    dna.constraints.mutate_bound(
-        "resource.register_budget",
-        DnaBoundValue::IntMax(40000),
-    );
+    dna.constraints
+        .mutate_bound("resource.register_budget", DnaBoundValue::IntMax(40000));
     dna.record_mutation("ML increased register budget 32768 -> 40000 based on observed headroom");
     println!("  Mutated resource.register_budget: {} -> 40000", old_val);
     println!("  Total mutations: {}", dna.total_mutations);
@@ -3700,9 +3921,18 @@ pub fn run_demo() {
         is_throttling: false,
     });
     println!("  Recorded 2 exhaust events and 1 thermal sample");
-    println!("  Aggregate prunes: {}", dna.exhaustion.aggregate.total_prunes);
-    println!("  Aggregate branches: {}", dna.exhaustion.aggregate.total_branches);
-    println!("  Peak temperature: {:.1} C", dna.exhaustion.aggregate.peak_temperature_c);
+    println!(
+        "  Aggregate prunes: {}",
+        dna.exhaustion.aggregate.total_prunes
+    );
+    println!(
+        "  Aggregate branches: {}",
+        dna.exhaustion.aggregate.total_branches
+    );
+    println!(
+        "  Peak temperature: {:.1} C",
+        dna.exhaustion.aggregate.peak_temperature_c
+    );
 
     // 5. Record fiber measurement
     println!("\n--- Phase 5: Record Fiber Performance ---");
@@ -3710,8 +3940,10 @@ pub fn run_demo() {
     dna.muscle_fibers.record_measurement("cell_update", 4.1);
     dna.muscle_fibers.record_measurement("crdt_merge", 5.7);
     if let Some(f) = dna.muscle_fibers.get("cell_update") {
-        println!("  cell_update: {} measurements, best={:.1} us, worst={:.1} us",
-            f.measurement_count, f.best_measured_latency_us, f.worst_measured_latency_us);
+        println!(
+            "  cell_update: {} measurements, best={:.1} us, worst={:.1} us",
+            f.measurement_count, f.best_measured_latency_us, f.worst_measured_latency_us
+        );
     }
 
     // 6. Serialize to .claw-dna
@@ -3733,7 +3965,10 @@ pub fn run_demo() {
             println!("  Role: {}", loaded.role);
             println!("  Mutations: {}", loaded.total_mutations);
             println!("  Fibers: {}", loaded.muscle_fibers.fibers.len());
-            println!("  Constraints: {}", loaded.constraints.resource_bounds.len());
+            println!(
+                "  Constraints: {}",
+                loaded.constraints.resource_bounds.len()
+            );
             println!("  Exhaust events: {}", loaded.exhaustion.exhaust_log.len());
             let issues = loaded.validate();
             println!("  Re-validation: {} issue(s)", issues.len());
@@ -3838,14 +4073,18 @@ pub fn run_check_identity() {
     match CudaclawIdentity::load(project_root) {
         Ok(identity) => {
             println!("\n  Saved identity loaded from .cudaclaw/identity.json");
-            println!("  Saved GPU    : {} (cc {}.{})",
+            println!(
+                "  Saved GPU    : {} (cc {}.{})",
                 identity.hardware.gpu_name,
                 identity.hardware.compute_capability_major,
-                identity.hardware.compute_capability_minor);
-            println!("  Current GPU  : {} (cc {}.{})",
+                identity.hardware.compute_capability_minor
+            );
+            println!(
+                "  Current GPU  : {} (cc {}.{})",
                 current_hw.gpu_name,
                 current_hw.compute_capability_major,
-                current_hw.compute_capability_minor);
+                current_hw.compute_capability_minor
+            );
 
             match identity.check_hardware(&current_hw) {
                 None => {
@@ -3892,8 +4131,10 @@ pub fn run_soil_demo() {
         let warps = (i as u32 + 1) * 4;
         let threads = warps * 32;
         match soil.consume(i as u32, regs, shmem, warps, threads) {
-            Ok(()) => println!("  SM {}: consumed {} regs, {} shmem, {} warps, {} threads",
-                i, regs, shmem, warps, threads),
+            Ok(()) => println!(
+                "  SM {}: consumed {} regs, {} shmem, {} warps, {} threads",
+                i, regs, shmem, warps, threads
+            ),
             Err(e) => println!("  SM {}: BLOCKED — {}", i, e),
         }
     }
@@ -3902,7 +4143,10 @@ pub fn run_soil_demo() {
     if !soil.sm_pools.is_empty() {
         let heavy_regs = (soil.sm_pools[0].total_registers as f64 * 0.80) as u32;
         match soil.consume(0, heavy_regs, 0, 0, 0) {
-            Ok(()) => println!("  SM 0: heavy load — {} more registers consumed", heavy_regs),
+            Ok(()) => println!(
+                "  SM 0: heavy load — {} more registers consumed",
+                heavy_regs
+            ),
             Err(e) => println!("  SM 0: BLOCKED — {}", e),
         }
     }
@@ -3915,10 +4159,10 @@ pub fn run_soil_demo() {
     } else {
         println!("  {} pruning event(s) triggered:", events.len());
         for event in &events {
-            println!("    SM {:>3} | {:?} | util={:.2} > threshold={:.2} | action={:?}",
-                event.sm_index, event.trigger,
-                event.utilization, event.threshold,
-                event.action);
+            println!(
+                "    SM {:>3} | {:?} | util={:.2} > threshold={:.2} | action={:?}",
+                event.sm_index, event.trigger, event.utilization, event.threshold, event.action
+            );
         }
     }
 
@@ -3929,15 +4173,23 @@ pub fn run_soil_demo() {
     println!("  Throttling: {}", soil.is_thermal_throttling);
 
     let thermal_events = soil.evaluate_exhaust();
-    let thermal_only: Vec<_> = thermal_events.iter()
-        .filter(|e| matches!(e.trigger, ExhaustTrigger::ThermalThrottle | ExhaustTrigger::ThermalEmergency))
+    let thermal_only: Vec<_> = thermal_events
+        .iter()
+        .filter(|e| {
+            matches!(
+                e.trigger,
+                ExhaustTrigger::ThermalThrottle | ExhaustTrigger::ThermalEmergency
+            )
+        })
         .collect();
     if thermal_only.is_empty() {
         println!("  No thermal pruning triggered.");
     } else {
         for event in &thermal_only {
-            println!("  THERMAL: {:?} at {:.1}°C (threshold: {:.1}°C)",
-                event.trigger, event.utilization, event.threshold);
+            println!(
+                "  THERMAL: {:?} at {:.1}°C (threshold: {:.1}°C)",
+                event.trigger, event.utilization, event.threshold
+            );
         }
     }
 
@@ -3949,7 +4201,10 @@ pub fn run_soil_demo() {
         if violations.is_empty() {
             println!("  Fiber 'cell_update' on SM 0: APPROVED — within DNA limits.");
         } else {
-            println!("  Fiber 'cell_update' on SM 0: BLOCKED — {} violation(s):", violations.len());
+            println!(
+                "  Fiber 'cell_update' on SM 0: BLOCKED — {} violation(s):",
+                violations.len()
+            );
             for v in &violations {
                 println!("    - {}", v);
             }
@@ -3960,7 +4215,10 @@ pub fn run_soil_demo() {
     println!("\n--- Phase 6: Release Resources (Agent Pruned) ---");
     soil.release(0, 8000, 4096, 4, 128);
     println!("  SM 0: released 8000 regs, 4096 shmem, 4 warps, 128 threads");
-    println!("  SM 0 nutrient score: {:.2}", soil.sm_pools[0].nutrient_score());
+    println!(
+        "  SM 0 nutrient score: {:.2}",
+        soil.sm_pools[0].nutrient_score()
+    );
     println!("  Average nutrient: {:.2}", soil.average_nutrient_score());
     println!("  Critical SMs: {}", soil.critical_sm_count());
 
@@ -4111,7 +4369,11 @@ mod tests {
     fn test_validate_default_dna() {
         let dna = RamifiedRole::default_spreadsheet_engine();
         let issues = dna.validate();
-        assert!(issues.is_empty(), "Default DNA should be valid: {:?}", issues);
+        assert!(
+            issues.is_empty(),
+            "Default DNA should be valid: {:?}",
+            issues
+        );
     }
 
     #[test]
@@ -4133,26 +4395,31 @@ mod tests {
     #[test]
     fn test_validate_catches_non_aligned_block_size() {
         let mut dna = RamifiedRole::default_spreadsheet_engine();
-        dna.muscle_fibers.register("bad_fiber", DnaMuscleFiber {
-            name: "Bad".into(),
-            description: String::new(),
-            block_size: 100, // not a multiple of 32
-            registers_per_thread: 0,
-            shared_memory_bytes: 0,
-            target_occupancy: 0.5,
-            uses_ptx_cas: false,
-            uses_warp_aggregation: false,
-            uses_prefix_sum: false,
-            is_persistent: false,
-            kernel_source: DnaKernelSource::None,
-            expected_p99_us: 1.0,
-            expected_throughput_ops: 1.0,
-            best_measured_latency_us: f64::MAX,
-            worst_measured_latency_us: 0.0,
-            measurement_count: 0,
-        });
+        dna.muscle_fibers.register(
+            "bad_fiber",
+            DnaMuscleFiber {
+                name: "Bad".into(),
+                description: String::new(),
+                block_size: 100, // not a multiple of 32
+                registers_per_thread: 0,
+                shared_memory_bytes: 0,
+                target_occupancy: 0.5,
+                uses_ptx_cas: false,
+                uses_warp_aggregation: false,
+                uses_prefix_sum: false,
+                is_persistent: false,
+                kernel_source: DnaKernelSource::None,
+                expected_p99_us: 1.0,
+                expected_throughput_ops: 1.0,
+                best_measured_latency_us: f64::MAX,
+                worst_measured_latency_us: 0.0,
+                measurement_count: 0,
+            },
+        );
         let issues = dna.validate();
-        assert!(issues.iter().any(|i| i.contains("not a multiple of warp_size")));
+        assert!(issues
+            .iter()
+            .any(|i| i.contains("not a multiple of warp_size")));
     }
 
     #[test]
@@ -4163,8 +4430,14 @@ mod tests {
         assert_eq!(loaded.name, dna.name);
         assert_eq!(loaded.role, dna.role);
         assert_eq!(loaded.hardware.gpu_name, dna.hardware.gpu_name);
-        assert_eq!(loaded.constraints.resource_bounds.len(), dna.constraints.resource_bounds.len());
-        assert_eq!(loaded.muscle_fibers.fibers.len(), dna.muscle_fibers.fibers.len());
+        assert_eq!(
+            loaded.constraints.resource_bounds.len(),
+            dna.constraints.resource_bounds.len()
+        );
+        assert_eq!(
+            loaded.muscle_fibers.fibers.len(),
+            dna.muscle_fibers.fibers.len()
+        );
     }
 
     #[test]
@@ -4174,7 +4447,10 @@ mod tests {
         dna.save_to_file(path).unwrap();
         let loaded = RamifiedRole::load_from_file(path).unwrap();
         assert_eq!(loaded.name, dna.name);
-        assert_eq!(loaded.muscle_fibers.fibers.len(), dna.muscle_fibers.fibers.len());
+        assert_eq!(
+            loaded.muscle_fibers.fibers.len(),
+            dna.muscle_fibers.fibers.len()
+        );
         std::fs::remove_file(path).unwrap();
     }
 
@@ -4182,9 +4458,15 @@ mod tests {
     fn test_constraint_check() {
         let mappings = DnaConstraintMappings::default_system();
         // Register budget is 32768 — 30000 should pass
-        assert_eq!(mappings.check("resource.register_budget", 30000.0), Some(true));
+        assert_eq!(
+            mappings.check("resource.register_budget", 30000.0),
+            Some(true)
+        );
         // 50000 should fail
-        assert_eq!(mappings.check("resource.register_budget", 50000.0), Some(false));
+        assert_eq!(
+            mappings.check("resource.register_budget", 50000.0),
+            Some(false)
+        );
         // P99 ceiling is 8.0 us — 7.0 should pass
         assert_eq!(mappings.check("latency.p99_rtt_ceiling", 7.0), Some(true));
         // 10.0 should fail
@@ -4197,9 +4479,18 @@ mod tests {
     fn test_constraint_mutation() {
         let mut mappings = DnaConstraintMappings::default_system();
         assert!(mappings.mutate_bound("resource.register_budget", DnaBoundValue::IntMax(40000)));
-        assert_eq!(mappings.check("resource.register_budget", 35000.0), Some(true));
-        assert_eq!(mappings.check("resource.register_budget", 45000.0), Some(false));
-        let bound = mappings.resource_bounds.get("resource.register_budget").unwrap();
+        assert_eq!(
+            mappings.check("resource.register_budget", 35000.0),
+            Some(true)
+        );
+        assert_eq!(
+            mappings.check("resource.register_budget", 45000.0),
+            Some(false)
+        );
+        let bound = mappings
+            .resource_bounds
+            .get("resource.register_budget")
+            .unwrap();
         assert_eq!(bound.mutation_count, 1);
     }
 
@@ -4217,24 +4508,27 @@ mod tests {
     fn test_fiber_registration() {
         let mut map = DnaMuscleFiberMap::new();
         assert!(map.fibers.is_empty());
-        map.register("test_task", DnaMuscleFiber {
-            name: "Test".into(),
-            description: String::new(),
-            block_size: 64,
-            registers_per_thread: 16,
-            shared_memory_bytes: 1024,
-            target_occupancy: 0.5,
-            uses_ptx_cas: false,
-            uses_warp_aggregation: false,
-            uses_prefix_sum: false,
-            is_persistent: false,
-            kernel_source: DnaKernelSource::None,
-            expected_p99_us: 2.0,
-            expected_throughput_ops: 100_000.0,
-            best_measured_latency_us: f64::MAX,
-            worst_measured_latency_us: 0.0,
-            measurement_count: 0,
-        });
+        map.register(
+            "test_task",
+            DnaMuscleFiber {
+                name: "Test".into(),
+                description: String::new(),
+                block_size: 64,
+                registers_per_thread: 16,
+                shared_memory_bytes: 1024,
+                target_occupancy: 0.5,
+                uses_ptx_cas: false,
+                uses_warp_aggregation: false,
+                uses_prefix_sum: false,
+                is_persistent: false,
+                kernel_source: DnaKernelSource::None,
+                expected_p99_us: 2.0,
+                expected_throughput_ops: 100_000.0,
+                best_measured_latency_us: f64::MAX,
+                worst_measured_latency_us: 0.0,
+                measurement_count: 0,
+            },
+        );
         assert_eq!(map.fibers.len(), 1);
         assert!(map.get("test_task").is_some());
     }
@@ -4257,7 +4551,11 @@ mod tests {
         // cell_update should have NVRTC source
         let cu = map.get("cell_update").unwrap();
         match &cu.kernel_source {
-            DnaKernelSource::NvrtcSource { source, program_name, .. } => {
+            DnaKernelSource::NvrtcSource {
+                source,
+                program_name,
+                ..
+            } => {
                 assert!(source.contains("ramified_cell_update"));
                 assert_eq!(program_name, "cell_update_nvrtc.cu");
             }
@@ -4360,7 +4658,12 @@ mod tests {
         assert_eq!(DnaBoundValue::IntMin(10).describe(), ">= 10");
         assert_eq!(DnaBoundValue::FloatMax(8.0).describe(), "<= 8.00");
         assert_eq!(DnaBoundValue::BoolRequired(true).describe(), "must be true");
-        assert!(DnaBoundValue::Range { min: 1.0, max: 10.0 }.describe().contains("1.00"));
+        assert!(DnaBoundValue::Range {
+            min: 1.0,
+            max: 10.0
+        }
+        .describe()
+        .contains("1.00"));
     }
 
     #[test]
@@ -4431,7 +4734,11 @@ mod tests {
         assert_eq!(pr.probe_timestamp, 0);
         assert_eq!(pr.memory_latency_probe.global_memory_rtt_ns, 0.0);
         assert_eq!(pr.compute_throughput_probe.fp32_ops_per_sec, 0.0);
-        assert_eq!(pr.atomic_contention_probe.cas_32_thread_same_addr_ops_per_sec, 0.0);
+        assert_eq!(
+            pr.atomic_contention_probe
+                .cas_32_thread_same_addr_ops_per_sec,
+            0.0
+        );
     }
 
     #[test]
@@ -4565,7 +4872,7 @@ mod tests {
         let hw_saved = DnaHardwareFingerprint::rtx4090_simulated(); // cc 8.9
         let mut hw_current = DnaHardwareFingerprint::rtx4090_simulated();
         hw_current.compute_capability_minor = 6; // sm_86 (Ampere)
-        // Same major (8), should be compatible
+                                                 // Same major (8), should be compatible
         assert!(hw_saved.is_compatible(&hw_current));
     }
 
@@ -4752,7 +5059,10 @@ mod tests {
 
         assert_eq!(loaded.active_role, identity.active_role);
         assert_eq!(loaded.active_dna_path, identity.active_dna_path);
-        assert_eq!(loaded.hardware.compute_capability, identity.hardware.compute_capability);
+        assert_eq!(
+            loaded.hardware.compute_capability,
+            identity.hardware.compute_capability
+        );
     }
 
     #[test]
@@ -4961,17 +5271,24 @@ mod tests {
         let mut soil = ResourceSoil::from_fingerprint(&hw);
         // Load SM 0 past the register prune threshold (0.85)
         let threshold_regs = (soil.sm_pools[0].total_registers as f64
-            * (soil.exhaust_policy.register_prune_threshold + 0.05)) as u32;
+            * (soil.exhaust_policy.register_prune_threshold + 0.05))
+            as u32;
         // Only consume up to hard ceiling
         let safe_regs = threshold_regs.min(
-            (soil.sm_pools[0].total_registers as f64 * soil.exhaust_policy.register_hard_ceiling) as u32 - 1
+            (soil.sm_pools[0].total_registers as f64 * soil.exhaust_policy.register_hard_ceiling)
+                as u32
+                - 1,
         );
         soil.consume(0, safe_regs, 0, 0, 0).unwrap();
         let events = soil.evaluate_exhaust();
-        let reg_events: Vec<_> = events.iter()
+        let reg_events: Vec<_> = events
+            .iter()
             .filter(|e| e.trigger == ExhaustTrigger::RegisterPressure && e.sm_index == 0)
             .collect();
-        assert!(!reg_events.is_empty(), "Expected register pressure event on SM 0");
+        assert!(
+            !reg_events.is_empty(),
+            "Expected register pressure event on SM 0"
+        );
     }
 
     #[test]
@@ -4980,10 +5297,14 @@ mod tests {
         let mut soil = ResourceSoil::from_fingerprint(&hw);
         soil.update_thermal(85.0, 200.0, 70.0);
         let events = soil.evaluate_exhaust();
-        let thermal_events: Vec<_> = events.iter()
+        let thermal_events: Vec<_> = events
+            .iter()
             .filter(|e| e.trigger == ExhaustTrigger::ThermalThrottle)
             .collect();
-        assert!(!thermal_events.is_empty(), "Expected thermal throttle event at 85°C");
+        assert!(
+            !thermal_events.is_empty(),
+            "Expected thermal throttle event at 85°C"
+        );
     }
 
     #[test]
@@ -4992,12 +5313,16 @@ mod tests {
         let mut soil = ResourceSoil::from_fingerprint(&hw);
         soil.update_thermal(95.0, 350.0, 100.0);
         let events = soil.evaluate_exhaust();
-        let emergency: Vec<_> = events.iter()
+        let emergency: Vec<_> = events
+            .iter()
             .filter(|e| e.trigger == ExhaustTrigger::ThermalEmergency)
             .collect();
         assert!(!emergency.is_empty(), "Expected thermal emergency at 95°C");
         // Emergency action should be ThrottleAllOnSm
-        assert!(matches!(emergency[0].action, PruningAction::ThrottleAllOnSm));
+        assert!(matches!(
+            emergency[0].action,
+            PruningAction::ThrottleAllOnSm
+        ));
     }
 
     #[test]
@@ -5005,7 +5330,10 @@ mod tests {
         let hw = DnaHardwareFingerprint::rtx4090_simulated();
         let soil = ResourceSoil::from_fingerprint(&hw);
         let events = soil.evaluate_exhaust();
-        assert!(events.is_empty(), "Fresh soil should have no exhaust events");
+        assert!(
+            events.is_empty(),
+            "Fresh soil should have no exhaust events"
+        );
     }
 
     #[test]
@@ -5039,8 +5367,11 @@ mod tests {
         let fibers = DnaMuscleFiberMap::default_fibers();
         let fiber = fibers.get("cell_update").unwrap();
         let violations = soil.validate_fiber_launch(0, fiber, &constraints);
-        assert!(violations.is_empty(),
-            "Default cell_update fiber should be within DNA limits: {:?}", violations);
+        assert!(
+            violations.is_empty(),
+            "Default cell_update fiber should be within DNA limits: {:?}",
+            violations
+        );
     }
 
     #[test]
@@ -5069,8 +5400,11 @@ mod tests {
         };
         let violations = soil.validate_fiber_launch(0, &big_fiber, &constraints);
         assert!(!violations.is_empty());
-        assert!(violations.iter().any(|v| v.contains("register")),
-            "Should flag register budget violation: {:?}", violations);
+        assert!(
+            violations.iter().any(|v| v.contains("register")),
+            "Should flag register budget violation: {:?}",
+            violations
+        );
     }
 
     #[test]
@@ -5082,8 +5416,11 @@ mod tests {
         let fibers = DnaMuscleFiberMap::default_fibers();
         let fiber = fibers.get("cell_update").unwrap();
         let violations = soil.validate_fiber_launch(0, fiber, &constraints);
-        assert!(violations.iter().any(|v| v.contains("temperature")),
-            "Should block launch at emergency temperature: {:?}", violations);
+        assert!(
+            violations.iter().any(|v| v.contains("temperature")),
+            "Should block launch at emergency temperature: {:?}",
+            violations
+        );
     }
 
     #[test]

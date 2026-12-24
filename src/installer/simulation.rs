@@ -1,4 +1,3 @@
-
 use crate::installer::llm::OptimizationParameters;
 use std::fs;
 use std::process::Command;
@@ -12,17 +11,16 @@ use std::process::Command;
 /// # Returns
 ///
 /// A simulated throughput value.
-pub fn run_micro_simulation(params: &OptimizationParameters) -> Result<f64, Box<dyn std::error::Error>> {
+pub fn run_micro_simulation(
+    params: &OptimizationParameters,
+) -> Result<f64, Box<dyn std::error::Error>> {
     // Read the template kernel
     let template_code = fs::read_to_string("kernels/executor.cu")?;
 
     // Inject the constants as #define macros
     let source_code = format!(
         "#define BLOCK_SIZE {}\n#define WARPS_PER_BLOCK {}\n#define UNROLL_FACTOR {}\n\n{}",
-        params.block_size,
-        params.warps_per_block,
-        params.unroll_factor,
-        template_code
+        params.block_size, params.warps_per_block, params.unroll_factor, template_code
     );
 
     // Write the modified source code to a temporary file
@@ -66,16 +64,21 @@ pub async fn narrowing_loop(
     hardware_profile: &crate::installer::hardware_probe::HardwareProfile,
     task_description: &str,
 ) -> Result<OptimizationParameters, Box<dyn std::error::Error>> {
-    let mut best_params = llm_client.generate_optimization_plan(hardware_profile, task_description).await?;
+    let mut best_params = llm_client
+        .generate_optimization_plan(hardware_profile, task_description)
+        .await?;
     let mut best_throughput = run_micro_simulation(&best_params)?;
 
-    for _ in 0..5 { // 5 refinement iterations
+    for _ in 0..5 {
+        // 5 refinement iterations
         let feedback = format!(
             "This config resulted in a throughput of {}.",
             best_throughput
         );
 
-        let new_params = llm_client.generate_optimization_plan(hardware_profile, &feedback).await?;
+        let new_params = llm_client
+            .generate_optimization_plan(hardware_profile, &feedback)
+            .await?;
         let new_throughput = run_micro_simulation(&new_params)?;
 
         if new_throughput > best_throughput {

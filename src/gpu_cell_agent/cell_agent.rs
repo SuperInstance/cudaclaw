@@ -41,7 +41,6 @@ pub enum CellAgentState {
     Migrating = 5,
 }
 
-
 // ============================================================
 // Cell Agent (GPU-compatible)
 // ============================================================
@@ -362,9 +361,8 @@ impl CellAgentGrid {
             soa.node_ids.push(agent.node_id);
             soa.cell_states.push(agent.cell_state);
             soa.agent_states.push(agent.state as u32);
-            soa.fiber_ids.push(
-                *self.fiber_id_map.get(&agent.fiber_affinity).unwrap_or(&0),
-            );
+            soa.fiber_ids
+                .push(*self.fiber_id_map.get(&agent.fiber_affinity).unwrap_or(&0));
             soa.constraint_masks.push(agent.constraint_mask);
             soa.sm_indices.push(agent.sm_index);
             soa.execution_counts.push(agent.execution_count);

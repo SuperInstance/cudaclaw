@@ -3,7 +3,7 @@
 // This test ensures that the Rust structs have the same memory layout as their
 // CUDA C++ counterparts, which is critical for unified memory communication.
 
-use std::mem::{offset_of, size_of, align_of};
+use std::mem::{align_of, offset_of, size_of};
 
 // Import types from the main crate
 // Note: These need to be public or we need to redeclare them for testing
@@ -65,7 +65,7 @@ mod alignment_tests {
         let bytes: &[u8] = unsafe {
             std::slice::from_raw_parts(
                 &cmd as *const TestCommand as *const u8,
-                size_of::<TestCommand>()
+                size_of::<TestCommand>(),
             )
         };
 
@@ -79,9 +79,14 @@ mod alignment_tests {
 
         // Check that padding isn't excessive
         // A well-structured struct shouldn't have more than 25% padding
-        let theoretical_min_size = size_of::<u32>() + size_of::<u32>() + size_of::<u64>() + 32 + size_of::<i32>();
+        let theoretical_min_size =
+            size_of::<u32>() + size_of::<u32>() + size_of::<u64>() + 32 + size_of::<i32>();
         let padding_ratio = (size - theoretical_min_size) as f64 / theoretical_min_size as f64;
 
-        assert!(padding_ratio < 0.25, "Excessive padding detected: {:.2}%", padding_ratio * 100.0);
+        assert!(
+            padding_ratio < 0.25,
+            "Excessive padding detected: {:.2}%",
+            padding_ratio * 100.0
+        );
     }
 }
