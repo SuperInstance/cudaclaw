@@ -16,8 +16,8 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional
 
-__version__ = "1.1.0"
-__all__ = ["CudaClaw", "Embedding", "Match"]
+__version__ = "1.2.0"
+__all__ = ["CudaClaw", "Embedding", "Match", "same_request"]
 
 
 @dataclass
@@ -47,6 +47,25 @@ def _features(text: str) -> Dict[str, float]:
         for p in pieces:
             counts[f"c:{p}"] = counts.get(f"c:{p}", 0) + 1 / len(pieces)
     return counts
+
+
+# Words that make a request polite and not different.
+FILLER = set("a an the please kindly could can would you we i let s us hey ok okay just".split())
+
+
+def same_request(query: str, candidate: str) -> bool:
+    """Whether two requests say the same thing: the same words in the same order, but for politeness and a plural.
+
+    Being close is not enough to act on. "Do not hold the haze" is very close to "hold the haze", and "delete the staging
+    database" to "delete the production database". Word by word they are not the same, and spelling can tell no more.
+    """
+
+    def words(text: str) -> List[str]:
+        text = text.lower().replace("\u2019", "'").replace("n't", " not")
+        found = [w for w in re.findall(r"\w+", text) if w not in FILLER]
+        return [w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in found]
+
+    return words(query) == words(candidate) != []
 
 
 class CudaClaw:
@@ -99,17 +118,21 @@ class CudaClaw:
         results.sort(key=lambda r: r["similarity"], reverse=True)
         return results
 
-    def match(self, query: str, candidates: Iterable[str], threshold: float = 0.6, margin: float = 0.1) -> Optional[Match]:
-        """The one candidate `query` means, or None if none is close or two are.
+    def match(
+        self, query: str, candidates: Iterable[str], threshold: float = 0.6, margin: float = 0.1, loose: bool = False
+    ) -> Optional[Match]:
+        """The one candidate `query` means, or None if none does.
 
-        Here similarity is the plain cosine: 1 is the same words, 0 is nothing in common.
+        Its words have to be the same, apart from politeness and a plural: see `same_request`. With `loose` it is enough to be
+        close and clearly closer than the next. That finds more, and it also takes "earlier" for "later": use it to
+        suggest, and never to act. Here similarity is the plain cosine: 1 is the same words, 0 is nothing in common.
         """
         ranked = sorted(((self._cosine(query, c, 2048), c) for c in set(candidates)), reverse=True)
         if not ranked or ranked[0][0] < threshold:
             return None
         second = ranked[1] if len(ranked) > 1 else (0.0, None)
         lead = ranked[0][0] - second[0]
-        if lead < margin:
+        if lead < margin or not (loose or same_request(query, ranked[0][1])):
             return None
         return Match(ranked[0][1], round(ranked[0][0], 4), second[1], round(lead, 4))
 

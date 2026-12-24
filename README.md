@@ -115,16 +115,21 @@ claw = CudaClaw()
 claw.match("could you bring intro lights in later", known)   # Match(candidate='bring the intro lights in later', ...)
 claw.match("make it more purple", known)                      # None: nothing is close
 claw.match("bring the intro lights in", known)                # None: two are, and it will not guess
+claw.match("do not hold the haze", known)                     # None: close, and not the same thing at all
 ```
 
 | Call | Returns |
 |---|---|
-| `match(query, candidates, threshold=0.6, margin=0.1)` | the one clear match, or `None` |
+| `match(query, candidates, threshold=0.6, margin=0.1)` | the one candidate with the same words, politeness aside, or `None` |
+| `match(..., loose=True)` | the closest, if it is clearly closest. For suggestions only |
 | `batch_similarity(query, candidates)` | all of them, ranked |
 | `similarity(a, b)` | 0 to 1; about 0.5 is nothing in common |
 | `generate_embedding(text, dim=128)` | the vector itself |
 
-It compares spelling, not meaning: use a language model where paraphrases matter. From a shell:
+**It compares spelling, not meaning.** "Earlier" is spelled much like "later", and "do not hold the haze" is nearly "hold the haze". Until 1.2.0 `match` would
+take one for the other. Now it answers only when the words are the same, apart from politeness and a plural, and leaves everything else to
+`loose=True`, a language model, or a person. This is a known trap for embeddings too:
+[negation often barely moves them](https://arxiv.org/abs/2504.00584). From a shell:
 
 ```bash
 cudaclaw match "bring intro lights in later" --candidates examples/known_requests.txt --json   # exits with 5 if unclear
