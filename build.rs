@@ -47,8 +47,12 @@ fn main() {
                 .arg(&cu_path)
                 .arg("-o")
                 .arg(&ptx_path)
-                .arg("-std=c++14")
-                .arg("-Xcompiler").arg("/wd4819");
+                .arg("-std=c++17"); // CUDA 13 has dropped C++14; CUDA 11 and later have C++17
+
+            // A Visual Studio option. On Linux gcc takes it for a second input file and stops.
+            if cfg!(windows) {
+                command.arg("-Xcompiler").arg("/wd4819");
+            }
 
             if Path::new(compiler_bindir).exists() {
                 command.arg("--compiler-bindir").arg(compiler_bindir);

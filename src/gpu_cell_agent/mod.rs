@@ -37,7 +37,6 @@
 pub mod cell_agent;
 pub mod muscle_fiber;
 
-use serde::{Deserialize, Serialize};
 
 pub use cell_agent::{
     CellAgent, CellAgentState, CellAgentGrid, AgentKernelConfig,
@@ -168,7 +167,7 @@ pub fn run_demo(rows: u32, cols: u32) {
             fiber_type: "cell_update".into(),
             execution_time_us: 2.5 + (i as f64 * 0.3),
             registers_used: 32 * (i + 1),
-            shared_memory_used: 256 * (i as u32 + 1),
+            shared_memory_used: 256 * (i + 1),
             success: true,
             timestamp_epoch: 1000 + i as u64,
         };

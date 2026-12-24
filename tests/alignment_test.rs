@@ -1,5 +1,5 @@
 // Memory alignment test to verify struct sizes match between CUDA C++ and Rust
-// Self-contained — redefines the structs to verify layout matches CUDA C++
+// Checks the crate's own structs, the ones that are shared with the GPU
 
 // Safe offset_of macro for packed structs
 macro_rules! offset_of {
@@ -13,36 +13,7 @@ macro_rules! offset_of {
     }};
 }
 
-#[repr(C, packed(8))]
-#[derive(Debug, Clone, Copy)]
-struct Command {
-    pub cmd_type: u32,
-    pub id: u32,
-    pub timestamp: u64,
-    pub data_a: f32,
-    pub data_b: f32,
-    pub result: f32,
-    pub batch_data: u64,
-    pub batch_count: u32,
-    pub _padding: u32,
-    pub result_code: u32,
-}
-
-const QUEUE_SIZE: usize = 1024;
-
-#[repr(C, packed(8))]
-#[derive(Clone, Copy)]
-struct CommandQueueHost {
-    pub buffer: [Command; QUEUE_SIZE],
-    pub status: u32,
-    pub head: u32,
-    pub tail: u32,
-    pub is_running: bool,
-    pub _padding: [u8; 3],
-    pub commands_sent: u64,
-    pub commands_processed: u64,
-    pub _stats_padding: [u8; 8],
-}
+use cudaclaw::cuda_claw::{Command, CommandQueueHost};
 
 #[cfg(test)]
 mod alignment_tests {

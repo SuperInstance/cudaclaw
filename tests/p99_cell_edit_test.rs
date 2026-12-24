@@ -46,8 +46,8 @@ enum QueueStatus {
     StatusError = 3,
 }
 
-/// Mirrors Command in src/cuda_claw.rs (#[repr(C, packed(8))], 48 bytes)
-#[repr(C, packed(8))]
+/// Mirrors Command in src/cuda_claw.rs (#[repr(C, packed(4))], 48 bytes)
+#[repr(C, packed(4))]
 #[derive(Debug, Clone, Copy)]
 struct Command {
     cmd_type:    u32,

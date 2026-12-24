@@ -58,9 +58,10 @@
 //
 // ============================================================
 
+#[cfg(feature = "nvrtc")]
+use std::ffi::CString;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::ffi::{CStr, CString};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 // ============================================================
@@ -85,6 +86,7 @@ pub enum NvrtcResult {
     InternalError = 11,
 }
 
+#[cfg(any(feature = "nvrtc", test))]
 impl NvrtcResult {
     fn from_i32(code: i32) -> Self {
         match code {
@@ -109,11 +111,13 @@ impl NvrtcResult {
 }
 
 /// Opaque NVRTC program handle.
+#[cfg(feature = "nvrtc")]
 #[repr(C)]
 struct NvrtcProgramHandle {
     _opaque: [u8; 0],
 }
 
+#[cfg(feature = "nvrtc")]
 type NvrtcProgramPtr = *mut NvrtcProgramHandle;
 
 // ============================================================
@@ -278,6 +282,7 @@ impl CompileOptions {
     }
 
     /// Build the compiler flag strings for nvrtcCompileProgram.
+    #[cfg(any(feature = "nvrtc", test))]
     fn build_flags(&self) -> Vec<String> {
         let mut flags = Vec::new();
 
@@ -356,10 +361,10 @@ pub struct CompilationResult {
 ///
 /// # Usage
 ///
-/// ```no_run
-/// use crate::ramify::nvrtc_compiler::{NvrtcCompiler, CompileOptions};
+/// ```
+/// use cudaclaw::ramify::nvrtc_compiler::{NvrtcCompiler, CompileOptions};
 ///
-/// let compiler = NvrtcCompiler::new();
+/// let mut compiler = NvrtcCompiler::new();
 /// let source = r#"
 ///     extern "C" __global__ void add(float* a, float* b, float* c, int n) {
 ///         int i = blockIdx.x * blockDim.x + threadIdx.x;
@@ -369,7 +374,7 @@ pub struct CompilationResult {
 ///
 /// let opts = CompileOptions::for_compute(7, 0).fast_math();
 /// match compiler.compile(source, "add_kernel", &opts) {
-///     Ok(result) => println!("PTX ({} bytes): {}", result.ptx.len(), &result.ptx[..100]),
+///     Ok(result) => println!("PTX: {} bytes", result.ptx.len()),
 ///     Err(e) => eprintln!("Compilation failed: {}", e),
 /// }
 /// ```
@@ -399,6 +404,12 @@ pub struct CompilerStats {
     pub avg_compile_time_us: f64,
     /// Total PTX bytes generated.
     pub total_ptx_bytes: u64,
+}
+
+impl Default for NvrtcCompiler {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl NvrtcCompiler {

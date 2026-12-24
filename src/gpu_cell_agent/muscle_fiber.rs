@@ -50,7 +50,8 @@ impl FiberType {
         }
     }
 
-    pub fn from_str(s: &str) -> Self {
+    /// The type with this name; an unknown name is a custom type.
+    pub fn from_name(s: &str) -> Self {
         match s {
             "cell_update" => FiberType::CellUpdate,
             "crdt_merge" => FiberType::CrdtMerge,
@@ -262,18 +263,14 @@ impl MuscleFiber {
     /// Calculate the theoretical occupancy on a given SM.
     pub fn theoretical_occupancy(&self, sm_registers: u32, sm_shared_mem: u32, sm_max_threads: u32) -> f64 {
         // Threads limited by registers.
-        let threads_by_regs = if self.registers_per_thread > 0 {
-            sm_registers / self.registers_per_thread
-        } else {
-            sm_max_threads
-        };
+        let threads_by_regs = sm_registers
+            .checked_div(self.registers_per_thread)
+            .unwrap_or(sm_max_threads);
 
         // Threads limited by shared memory.
-        let blocks_by_shmem = if self.shared_memory_bytes > 0 {
-            sm_shared_mem / self.shared_memory_bytes
-        } else {
-            sm_max_threads / self.block_size
-        };
+        let blocks_by_shmem = sm_shared_mem
+            .checked_div(self.shared_memory_bytes)
+            .unwrap_or_else(|| sm_max_threads / self.block_size);
         let threads_by_shmem = blocks_by_shmem * self.block_size;
 
         // Threads limited by hardware.
@@ -290,6 +287,12 @@ impl MuscleFiber {
 /// Registry of available Muscle Fibers.
 pub struct FiberRegistry {
     fibers: HashMap<String, MuscleFiber>,
+}
+
+impl Default for FiberRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl FiberRegistry {
@@ -423,7 +426,7 @@ mod tests {
     fn test_fiber_type_roundtrip() {
         let ft = FiberType::CellUpdate;
         let s = ft.as_str();
-        let ft2 = FiberType::from_str(s);
+        let ft2 = FiberType::from_name(s);
         assert_eq!(ft, ft2);
 
         let custom = FiberType::Custom("my_fiber".into());

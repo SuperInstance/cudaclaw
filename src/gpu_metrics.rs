@@ -391,6 +391,8 @@ impl GpuMetricsCollector {
 ///
 /// # Example
 /// ```rust
+/// use cudaclaw::gpu_metrics::HighResolutionTimer;
+///
 /// let mut timer = HighResolutionTimer::new("kernel_init");
 /// timer.start();
 /// // ... do work ...

@@ -40,18 +40,22 @@ impl From<u32> for CommandType {
 /// This struct must be kept in sync with the `Command` struct in `kernels/executor.cu`
 /// and `kernels/shared_types.h`.
 ///
-/// The `#[repr(C, packed(8))]` attribute ensures a C-compatible memory layout
-/// and 4-byte packing for efficient data transfer between host and device.
+/// `#[repr(C, packed(4))]` is the header's `#pragma pack(push, 4)`: both sides read the
+/// same bytes, so a field that moves here moves under the GPU. The offsets are pinned in
+/// `command_layout_matches_the_kernel_header`.
 #[repr(C, packed(4))]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Command {
     pub cmd_type: u32,      // 0-3 bytes
     pub id: u32,            // 4-7 bytes
     pub timestamp: u64,     // 8-15 bytes
-    pub data_a: f64,        // 16-23 bytes
-    pub data_b: f64,        // 24-31 bytes
-    pub result: f64,        // 32-39 bytes
-    pub batch_data: u64,    // 40-47 bytes
+    pub data_a: f32,        // 16-19 bytes
+    pub data_b: f32,        // 20-23 bytes
+    pub result: f32,        // 24-27 bytes
+    pub batch_data: u64,    // 28-35 bytes
+    pub batch_count: u32,   // 36-39 bytes
+    pub _padding: u32,      // 40-43 bytes
+    pub result_code: u32,   // 44-47 bytes
     // Total: 48 bytes
 }
 
@@ -65,10 +69,13 @@ impl Command {
             data_b: 0.0,
             result: 0.0,
             batch_data: 0,
+            batch_count: 0,
+            _padding: 0,
+            result_code: 0,
         }
     }
 
-    pub fn with_data(mut self, data_a: f64, data_b: f64) -> Self {
+    pub fn with_data(mut self, data_a: f32, data_b: f32) -> Self {
         self.data_a = data_a;
         self.data_b = data_b;
         self
@@ -100,7 +107,8 @@ pub enum QueueStatus {
 /// `kernels/executor.cu` and `kernels/shared_types.h`.
 ///
 /// The `#[repr(C, packed(8))]` attribute ensures a C-compatible memory layout
-/// and 4-byte packing. This is critical for unified memory access where
+/// without padding. Every field falls on its natural alignment, so the offsets are the
+/// same as under the header's 4-byte packing. This is critical for unified memory access where
 /// the CPU and GPU must agree on the memory layout.
 ///
 /// The `buffer` field MUST be first to match the CUDA side, which declares
@@ -110,15 +118,15 @@ pub const COMMAND_QUEUE_ALIGNMENT: usize = 128; // Must match CUDA's __align__(1
 #[repr(C, packed(8))]
 #[derive(Clone, Copy)]
 pub struct CommandQueueHost {
-    pub buffer: [Command; QUEUE_SIZE],       // offset 0,    48,992 bytes - Command ring buffer
-    pub status: u32,                         // offset 48,992, 4 bytes  - Queue status
-    pub head: u32,                           // offset 48,996, 4 bytes  - Write index (Rust)
-    pub tail: u32,                           // offset 49,000, 4 bytes  - Read index (GPU)
-    pub is_running: bool,                    // offset 49,004, 1 byte   - Running flag
-    pub _padding: [u8; 3],                   // offset 49,005, 3 bytes  - Alignment padding
-    pub commands_sent: u64,                  // offset 49,008, 8 bytes - Total commands sent
-    pub commands_processed: u64,             // offset 49,016, 8 bytes - Total commands processed
-    pub _stats_padding: [u8; 8],             // offset 49,024, 8 bytes - Reserved for future use
+    pub buffer: [Command; QUEUE_SIZE],       // offset 0,    49,152 bytes - Command ring buffer
+    pub status: u32,                         // offset 49,152, 4 bytes  - Queue status
+    pub head: u32,                           // offset 49,156, 4 bytes  - Write index (Rust)
+    pub tail: u32,                           // offset 49,160, 4 bytes  - Read index (GPU)
+    pub is_running: bool,                    // offset 49,164, 1 byte   - Running flag
+    pub _padding: [u8; 3],                   // offset 49,165, 3 bytes  - Alignment padding
+    pub commands_sent: u64,                  // offset 49,168, 8 bytes - Total commands sent
+    pub commands_processed: u64,             // offset 49,176, 8 bytes - Total commands processed
+    pub _stats_padding: [u8; 8],             // offset 49,184, 8 bytes - Reserved for future use
 }
 
 // Compile-time assertion to ensure CommandQueue size matches CUDA
@@ -336,7 +344,46 @@ impl fmt::Display for KernelVariant {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(feature = "cuda")]
     use cust::prelude::Ctx;
+
+    /// `kernels/shared_types.h` declares these offsets. Equal sizes are not enough: this struct
+    /// was once 48 bytes with every field after `timestamp` in the wrong place.
+    #[test]
+    fn command_layout_matches_the_kernel_header() {
+        use std::mem::offset_of;
+        let host = [
+            offset_of!(Command, cmd_type),
+            offset_of!(Command, id),
+            offset_of!(Command, timestamp),
+            offset_of!(Command, data_a),
+            offset_of!(Command, data_b),
+            offset_of!(Command, result),
+            offset_of!(Command, batch_data),
+            offset_of!(Command, batch_count),
+            offset_of!(Command, _padding),
+            offset_of!(Command, result_code),
+        ];
+        assert_eq!(host, [0, 4, 8, 16, 20, 24, 28, 36, 40, 44]);
+
+        let header = include_str!("../kernels/shared_types.h");
+        let body = header.split("struct Command {").nth(1).unwrap().split("};").next().unwrap();
+        let kernel: Vec<usize> = body
+            .lines()
+            .filter_map(|l| l.split("// offset ").nth(1)?.split(',').next()?.trim().parse().ok())
+            .collect();
+        assert_eq!(kernel, host, "the header documents a different layout");
+
+        // The header asserts the same offsets of the queue when the kernels are compiled.
+        let queue = [
+            offset_of!(CommandQueueHost, status),
+            offset_of!(CommandQueueHost, head),
+            offset_of!(CommandQueueHost, tail),
+            offset_of!(CommandQueueHost, commands_sent),
+            offset_of!(CommandQueueHost, commands_processed),
+        ];
+        assert_eq!(queue, [49152, 49156, 49160, 49168, 49176]);
+    }
 
     #[test]
     fn test_command_serialization() {
@@ -348,6 +395,9 @@ mod tests {
             data_b: 2.0,
             result: 3.0,
             batch_data: 789,
+            batch_count: 4,
+            _padding: 0,
+            result_code: 5,
         };
 
         let bytes: [u8; 48] = unsafe { std::mem::transmute(cmd) };

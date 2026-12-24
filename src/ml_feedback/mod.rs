@@ -52,7 +52,6 @@ pub mod execution_log;
 pub mod success_analyzer;
 pub mod dna_mutator;
 
-use serde::{Deserialize, Serialize};
 
 pub use execution_log::{ExecutionLog, ExecutionEntry, ExecutionSummary};
 pub use success_analyzer::{SuccessAnalyzer, AnalysisReport, FiberReport, MutationRecommendation};

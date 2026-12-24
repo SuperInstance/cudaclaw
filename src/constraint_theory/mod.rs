@@ -40,7 +40,6 @@ pub mod dna;
 pub mod validator;
 pub mod geometric_twin;
 
-use serde::{Deserialize, Serialize};
 
 pub use dna::{
     ConstraintDna, ConstraintDnaVersion, SuperConstraint, ConstraintCategory,

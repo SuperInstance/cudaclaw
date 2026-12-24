@@ -11,8 +11,12 @@
 
 #[cfg(feature = "cuda")]
 use cust::memory::UnifiedBuffer;
-use crate::cuda_claw::{Command, CommandQueueHost, CommandType, QueueStatus};
-use std::sync::{Arc, Mutex, atomic::{AtomicU64, AtomicU32, Ordering}};
+use crate::cuda_claw::{Command, CommandQueueHost, CommandType};
+#[cfg(feature = "cuda")]
+use crate::cuda_claw::QueueStatus;
+#[cfg(feature = "cuda")]
+use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicU64, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 #[cfg(feature = "cuda")]
 use std::collections::VecDeque;
@@ -21,9 +25,13 @@ use std::collections::VecDeque;
 // DISPATCH CONFIGURATION
 // ============================================================
 
+#[cfg(feature = "cuda")]
 const MAX_QUEUE_DEPTH: usize = 16;  // Maximum pending commands
+#[cfg(feature = "cuda")]
 const DEFAULT_TIMEOUT_MS: u64 = 1000;  // Default completion timeout
+#[cfg(feature = "cuda")]
 const BACKOFF_INITIAL_US: u64 = 1;     // Initial backoff for queue full
+#[cfg(feature = "cuda")]
 const BACKOFF_MAX_US: u64 = 100;       // Maximum backoff
 
 /// Command priority levels for ordered dispatch
@@ -197,9 +205,9 @@ impl GpuDispatcher {
         self.batch_size = batch_size.min(MAX_QUEUE_DEPTH);
     }
 
-    /// ============================================================
-    /// SYNC DISPATCH API
-    /// ============================================================
+    // ============================================================
+    // SYNC DISPATCH API
+    // ============================================================
 
     /// Dispatch a single command and wait for completion (blocking)
     ///
@@ -245,9 +253,9 @@ impl GpuDispatcher {
         self.wait_for_completion(self.timeout_ms, cmd_id, submit_time)
     }
 
-    /// ============================================================
-    /// BATCH DISPATCH API
-    /// ============================================================
+    // ============================================================
+    // BATCH DISPATCH API
+    // ============================================================
 
     /// Dispatch multiple commands in batch (optimized for throughput)
     ///
@@ -314,9 +322,9 @@ impl GpuDispatcher {
         self.dispatch_batch(cmds_only)
     }
 
-    /// ============================================================
-    /// INTERNAL SUBMISSION
-    /// ============================================================
+    // ============================================================
+    // INTERNAL SUBMISSION
+    // ============================================================
 
     /// Submit command to queue with backpressure handling
     fn submit_to_queue(&mut self, mut cmd: Command, cmd_id: u32) -> Result<(), Box<dyn std::error::Error>> {
@@ -441,9 +449,9 @@ impl GpuDispatcher {
         Ok(())
     }
 
-    /// ============================================================
-    /// COMPLETION WAITING
-    /// ============================================================
+    // ============================================================
+    // COMPLETION WAITING
+    // ============================================================
 
     /// Wait for command completion with timeout
     fn wait_for_completion(
@@ -512,9 +520,9 @@ impl GpuDispatcher {
         }
     }
 
-    /// ============================================================
-    /// STATISTICS AND MONITORING
-    /// ============================================================
+    // ============================================================
+    // STATISTICS AND MONITORING
+    // ============================================================
 
     /// Update peak queue depth
     fn update_peak_queue_depth(&self, depth: u32) {
@@ -652,14 +660,14 @@ impl AsyncGpuDispatcher {
 /// Create a simple add command for testing
 pub fn create_add_command(a: f32, b: f32) -> Command {
     Command::new(CommandType::Add, 0)
-        .with_data(a as f64, b as f64)
+        .with_data(a, b)
 }
 
 /// Create a batch of add commands
 pub fn create_add_batch(pairs: Vec<(f32, f32)>) -> Vec<Command> {
     pairs.into_iter()
         .enumerate()
-        .map(|(i, (a, b))| Command::new(CommandType::Add, i as u32).with_data(a as f64, b as f64))
+        .map(|(i, (a, b))| Command::new(CommandType::Add, i as u32).with_data(a, b))
         .collect()
 }
 
@@ -703,7 +711,7 @@ pub fn calculate_batch_stats(results: &[DispatchResult]) -> (f64, f64, f64) {
 /// - **Lock Contention**: None (lock-free design)
 ///
 /// # Architecture
-/// ```
+/// ```text
 /// CPU Thread 1    CPU Thread 2    CPU Thread 3
 ///     │               │               │
 ///     ▼               ▼               ▼
@@ -728,14 +736,20 @@ pub fn calculate_batch_stats(results: &[DispatchResult]) -> (f64, f64, f64) {
 /// - **Release**: Ensures previous writes are visible before the atomic
 ///
 /// # Example
-/// ```rust
-/// let dispatcher = SpinLockDispatcher::new(queue_ptr)?;
+/// ```
+/// use cudaclaw::cuda_claw::{Command, CommandQueueHost, CommandType};
+/// use cudaclaw::dispatcher::SpinLockDispatcher;
 ///
-/// // Dispatch NOOP command
+/// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+/// // With a GPU this is unified memory. The dispatcher only needs it to outlive it.
+/// let mut queue = Box::new(CommandQueueHost::default());
+/// let dispatcher = SpinLockDispatcher::new(&mut *queue)?;
+///
 /// let cmd = Command::new(CommandType::NoOp, 0);
 /// let (cmd_id, latency_ns) = dispatcher.dispatch_atomic(cmd)?;
-///
 /// println!("Dispatched command {} in {} ns", cmd_id, latency_ns);
+/// # Ok(())
+/// # }
 /// ```
 pub struct SpinLockDispatcher {
     /// Raw pointer to CommandQueue in Unified Memory
@@ -782,9 +796,13 @@ impl SpinLockDispatcher {
     /// for the lifetime of the dispatcher.
     ///
     /// # Example
-    /// ```rust
-    /// let queue = allocate_command_queue()?;
-    /// let dispatcher = SpinLockDispatcher::new(queue.1)?;
+    /// ```
+    /// use cudaclaw::cuda_claw::CommandQueueHost;
+    /// use cudaclaw::dispatcher::SpinLockDispatcher;
+    ///
+    /// let mut queue = Box::new(CommandQueueHost::default());
+    /// assert!(SpinLockDispatcher::new(&mut *queue).is_ok());
+    /// assert!(SpinLockDispatcher::new(std::ptr::null_mut()).is_err());
     /// ```
     pub fn new(queue_ptr: *mut CommandQueueHost) -> Result<Self, Box<dyn std::error::Error>> {
         if queue_ptr.is_null() {
@@ -803,9 +821,9 @@ impl SpinLockDispatcher {
         })
     }
 
-    /// ============================================================
-    /// ATOMIC DISPATCH API
-    /// ============================================================
+    // ============================================================
+    // ATOMIC DISPATCH API
+    // ============================================================
 
     /// Dispatch a command using atomic operations (ultra-low latency)
     ///
@@ -824,10 +842,17 @@ impl SpinLockDispatcher {
     /// * `(u32, u64)` - (command_id, dispatch_latency_ns)
     ///
     /// # Example
-    /// ```rust
-    /// let cmd = Command::new(CommandType::NoOp, 0);
-    /// let (cmd_id, latency_ns) = dispatcher.dispatch_atomic(cmd)?;
-    /// assert!(latency_ns < 1000, "Dispatch should be < 1µs");
+    /// ```
+    /// # use cudaclaw::cuda_claw::{Command, CommandQueueHost, CommandType};
+    /// # use cudaclaw::dispatcher::SpinLockDispatcher;
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// # let mut queue = Box::new(CommandQueueHost::default());
+    /// # let dispatcher = SpinLockDispatcher::new(&mut *queue)?;
+    /// let first = dispatcher.dispatch_atomic(Command::new(CommandType::NoOp, 0))?;
+    /// let second = dispatcher.dispatch_atomic(Command::new(CommandType::NoOp, 0))?;
+    /// assert_eq!(second.0, first.0 + 1); // each command gets the next id
+    /// # Ok(())
+    /// # }
     /// ```
     #[inline]
     pub fn dispatch_atomic(&self, mut cmd: Command) -> Result<(u32, u64), Box<dyn std::error::Error>> {
@@ -916,9 +941,9 @@ impl SpinLockDispatcher {
         Ok((cmd_id, latency_ns))
     }
 
-    /// ============================================================
-    /// BATCH DISPATCH (Lock-Free)
-    /// ============================================================
+    // ============================================================
+    // BATCH DISPATCH (Lock-Free)
+    // ============================================================
 
     /// Dispatch multiple commands in batch using atomic operations
     ///
@@ -936,13 +961,17 @@ impl SpinLockDispatcher {
     /// - **Latency**: 50-200ns per command
     ///
     /// # Example
-    /// ```rust
-    /// let commands = vec![
-    ///     Command::new(CommandType::NoOp, 0),
-    ///     Command::new(CommandType::NoOp, 1),
-    ///     Command::new(CommandType::NoOp, 2),
-    /// ];
+    /// ```
+    /// # use cudaclaw::cuda_claw::{Command, CommandQueueHost, CommandType};
+    /// # use cudaclaw::dispatcher::SpinLockDispatcher;
+    /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
+    /// # let mut queue = Box::new(CommandQueueHost::default());
+    /// # let dispatcher = SpinLockDispatcher::new(&mut *queue)?;
+    /// let commands = vec![Command::new(CommandType::NoOp, 0); 3];
     /// let results = dispatcher.dispatch_batch_atomic(commands)?;
+    /// assert_eq!(results.len(), 3);
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn dispatch_batch_atomic(
         &self,
@@ -958,9 +987,9 @@ impl SpinLockDispatcher {
         Ok(results)
     }
 
-    /// ============================================================
-    /// STATISTICS AND MONITORING
-    /// ============================================================
+    // ============================================================
+    // STATISTICS AND MONITORING
+    // ============================================================
 
     /// Get dispatch statistics
     pub fn get_stats(&self) -> SpinLockStats {
@@ -970,11 +999,7 @@ impl SpinLockDispatcher {
         let min_ns = self.min_dispatch_ns.load(Ordering::SeqCst);
         let max_ns = self.max_dispatch_ns.load(Ordering::SeqCst);
 
-        let avg_ns = if dispatched > 0 {
-            total_ns / dispatched
-        } else {
-            0
-        };
+        let avg_ns = total_ns.checked_div(dispatched).unwrap_or(0);
 
         SpinLockStats {
             commands_dispatched: dispatched,
@@ -1118,7 +1143,7 @@ impl LockFreeDispatcher {
     /// # Safety
     /// `queue_ptr` must point to a valid `CommandQueueHost` allocated in CUDA
     /// unified memory and must remain valid for the lifetime of this dispatcher.
-    pub fn new(queue_ptr: *mut CommandQueueHost) -> Result<Self, Box<dyn std::error::Error>> {
+    pub unsafe fn new(queue_ptr: *mut CommandQueueHost) -> Result<Self, Box<dyn std::error::Error>> {
         if queue_ptr.is_null() {
             return Err("Queue pointer cannot be null".into());
         }
@@ -1180,7 +1205,7 @@ impl LockFreeDispatcher {
                 }
                 // Buffer is full — spin
                 spins += 1;
-                if spins % 1024 == 0 {
+                if spins.is_multiple_of(1024) {
                     // Yield to avoid burning 100 % of a core indefinitely
                     std::thread::yield_now();
                 }
@@ -1232,7 +1257,7 @@ impl LockFreeDispatcher {
                     break; // Our turn to publish
                 }
                 pub_spins += 1;
-                if pub_spins % 1024 == 0 {
+                if pub_spins.is_multiple_of(1024) {
                     std::thread::yield_now();
                 } else {
                     std::hint::spin_loop();
@@ -1350,7 +1375,7 @@ impl LockFreeDispatcher {
         let max_ns = self.stat_max_ns.load(Ordering::Relaxed);
         let spin_waits = self.stat_spin_waits.load(Ordering::Relaxed);
 
-        let avg_ns = if dispatched > 0 { total_ns / dispatched } else { 0 };
+        let avg_ns = total_ns.checked_div(dispatched).unwrap_or(0);
 
         LockFreeStats {
             commands_dispatched: dispatched,
@@ -1509,7 +1534,10 @@ impl SpinLockDispatcher {
     /// * `BenchmarkResult` with comprehensive statistics
     ///
     /// # Example
-    /// ```rust
+    /// ```no_run
+    /// # use cudaclaw::dispatcher::{BenchmarkConfig, SpinLockDispatcher};
+    /// # fn run(dispatcher: SpinLockDispatcher) -> Result<(), Box<dyn std::error::Error>> {
+    /// // Waits for a GPU kernel to take the commands.
     /// let config = BenchmarkConfig {
     ///     num_commands: 10_000,
     ///     target_latency_ns: 5_000, // 5 microseconds
@@ -1518,6 +1546,8 @@ impl SpinLockDispatcher {
     ///
     /// let result = dispatcher.benchmark_dispatch_to_execution(config)?;
     /// result.print();
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn benchmark_dispatch_to_execution(
         &self,
@@ -1642,9 +1672,13 @@ impl SpinLockDispatcher {
     /// sensible defaults: 10,000 NOOP commands targeting < 5 microseconds.
     ///
     /// # Example
-    /// ```rust
+    /// ```no_run
+    /// # use cudaclaw::dispatcher::SpinLockDispatcher;
+    /// # fn run(dispatcher: SpinLockDispatcher) -> Result<(), Box<dyn std::error::Error>> {
     /// let result = dispatcher.quick_benchmark()?;
     /// result.print();
+    /// # Ok(())
+    /// # }
     /// ```
     pub fn quick_benchmark(&self) -> Result<BenchmarkResult, Box<dyn std::error::Error>> {
         self.benchmark_dispatch_to_execution(BenchmarkConfig::default())
@@ -1779,20 +1813,20 @@ mod tests {
     #[test]
     fn test_lockfree_dispatcher_creation() {
         let (_queue, ptr) = alloc_test_queue();
-        let dispatcher = LockFreeDispatcher::new(ptr);
+        let dispatcher = unsafe { LockFreeDispatcher::new(ptr) };
         assert!(dispatcher.is_ok());
     }
 
     #[test]
     fn test_lockfree_null_pointer_rejected() {
-        let result = LockFreeDispatcher::new(std::ptr::null_mut());
+        let result = unsafe { LockFreeDispatcher::new(std::ptr::null_mut()) };
         assert!(result.is_err());
     }
 
     #[test]
     fn test_lockfree_push_single_command() {
         let (_queue, ptr) = alloc_test_queue();
-        let dispatcher = LockFreeDispatcher::new(ptr).unwrap();
+        let dispatcher = unsafe { LockFreeDispatcher::new(ptr) }.unwrap();
 
         let cmd = Command::new(CommandType::NoOp, 0);
         let result = dispatcher.push(cmd);
@@ -1811,7 +1845,7 @@ mod tests {
     #[test]
     fn test_lockfree_push_batch() {
         let (_queue, ptr) = alloc_test_queue();
-        let dispatcher = LockFreeDispatcher::new(ptr).unwrap();
+        let dispatcher = unsafe { LockFreeDispatcher::new(ptr) }.unwrap();
 
         let commands: Vec<Command> = (0..10)
             .map(|i| Command::new(CommandType::NoOp, i))
@@ -1829,7 +1863,7 @@ mod tests {
     #[test]
     fn test_lockfree_stop_sets_is_running_false() {
         let (_queue, ptr) = alloc_test_queue();
-        let dispatcher = LockFreeDispatcher::new(ptr).unwrap();
+        let dispatcher = unsafe { LockFreeDispatcher::new(ptr) }.unwrap();
 
         // Verify is_running starts as true
         unsafe {
@@ -1847,7 +1881,7 @@ mod tests {
     #[test]
     fn test_lockfree_stats_reset() {
         let (_queue, ptr) = alloc_test_queue();
-        let dispatcher = LockFreeDispatcher::new(ptr).unwrap();
+        let dispatcher = unsafe { LockFreeDispatcher::new(ptr) }.unwrap();
 
         // Push some commands
         for _ in 0..5 {
@@ -1869,7 +1903,7 @@ mod tests {
     #[test]
     fn test_lockfree_head_advances_correctly() {
         let (_queue, ptr) = alloc_test_queue();
-        let dispatcher = LockFreeDispatcher::new(ptr).unwrap();
+        let dispatcher = unsafe { LockFreeDispatcher::new(ptr) }.unwrap();
 
         // Push 3 commands and verify head in unified memory
         for _ in 0..3 {
@@ -1891,7 +1925,7 @@ mod tests {
         // successfully — if it tried to call cudaDeviceSynchronize
         // without a CUDA context, it would fail/panic.
         let (_queue, ptr) = alloc_test_queue();
-        let dispatcher = LockFreeDispatcher::new(ptr).unwrap();
+        let dispatcher = unsafe { LockFreeDispatcher::new(ptr) }.unwrap();
 
         for i in 0..100 {
             let cmd = Command::new(CommandType::NoOp, i);

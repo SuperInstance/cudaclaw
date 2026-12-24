@@ -4,12 +4,19 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cudaclaw"
-version = "1.0.0"
-description = "Cocapn Fleet module — cudaclaw"
+version = "1.2.0"
+description = "Text matching for agents, from the cudaclaw GPU dispatch project"
 readme = "README.md"
 requires-python = ">=3.10"
 license = {text = "MIT"}
 keywords = ["cocapn", "fleet"]
 
 [project.scripts]
-cudaclaw = "agent:main"
+cudaclaw = "cudaclaw.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["cudaclaw"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

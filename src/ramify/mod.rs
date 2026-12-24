@@ -59,13 +59,13 @@ pub mod resource_exhaustion;
 pub mod shared_memory_bridge;
 
 use serde::{Deserialize, Serialize};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use ptx_branching::{
     AccessPattern, BranchRegistry, BranchRegistryStats, CompiledBranch,
 };
 use nvrtc_compiler::{
-    NvrtcCompiler, CompileOptions, CompilationResult, CudaCppTemplate,
+    NvrtcCompiler, CompilationResult, CudaCppTemplate,
 };
 use resource_exhaustion::{
     AgentResourceUsage, ExhaustionAction, ExhaustionThresholds,
@@ -73,7 +73,7 @@ use resource_exhaustion::{
     SmResourcePool,
 };
 use shared_memory_bridge::{
-    AgentEndpoint, AgentPair, BridgeConfig, BridgeEvent, BridgeManager,
+    AgentEndpoint, AgentPair, BridgeEvent, BridgeManager,
     BridgeManagerStats, CoLocationHint,
 };
 
@@ -447,7 +447,7 @@ impl RamifyEngine {
         }
 
         // 3. SM rebalancing (less frequent — every 10 ticks).
-        if self.config.enable_rebalancing && self.tick_count % 10 == 0 {
+        if self.config.enable_rebalancing && self.tick_count.is_multiple_of(10) {
             let suggestions = self.rebalancer.suggest_rebalance(&self.resource_manager);
             for suggestion in suggestions {
                 // Apply the migration.
@@ -687,7 +687,6 @@ pub fn run_demo(config: RamifyConfig) {
     engine.branch_registry.set_cooldown(Duration::from_millis(0));
     for i in 0..512u32 {
         if let Some(branches) = engine.observe_cell_access(i * 5) {
-            branches_compiled += branches.len();
             for branch in &branches {
                 println!(
                     "  ✦ Compiled branch: {} (pattern: {:?})",
@@ -759,18 +758,15 @@ pub fn run_demo(config: RamifyConfig) {
     // Tick to detect hot pairs and create bridges.
     let events = engine.tick();
     for event in &events {
-        match event {
-            RamifyEvent::Bridge(BridgeEvent::Created {
+        if let RamifyEvent::Bridge(BridgeEvent::Created {
                 bridge_id,
                 pair_key,
                 sm_index,
-            }) => {
-                println!(
-                    "  ✦ Bridge created: {} ({}) on SM {}",
-                    bridge_id, pair_key, sm_index
-                );
-            }
-            _ => {}
+            }) = event {
+            println!(
+                "  ✦ Bridge created: {} ({}) on SM {}",
+                bridge_id, pair_key, sm_index
+            );
         }
     }
 

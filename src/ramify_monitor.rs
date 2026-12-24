@@ -32,7 +32,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 // ============================================================
 // Tree Data Model
@@ -135,6 +135,12 @@ pub struct TreeBuilder {
     nodes: Vec<TreeNode>,
     edges: Vec<TreeEdge>,
     node_map: HashMap<String, usize>,
+}
+
+impl Default for TreeBuilder {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl TreeBuilder {
@@ -486,15 +492,12 @@ mod colors {
     pub const RESET: &str = "\x1b[0m";
     pub const BOLD: &str = "\x1b[1m";
     pub const DIM: &str = "\x1b[2m";
-    pub const CYAN: &str = "\x1b[36m";
     pub const BRIGHT_CYAN: &str = "\x1b[96m";
     pub const GREEN: &str = "\x1b[32m";
     pub const BRIGHT_GREEN: &str = "\x1b[92m";
     pub const YELLOW: &str = "\x1b[33m";
-    pub const RED: &str = "\x1b[31m";
     pub const BRIGHT_RED: &str = "\x1b[91m";
     pub const BLUE: &str = "\x1b[34m";
-    pub const BRIGHT_BLUE: &str = "\x1b[94m";
     pub const MAGENTA: &str = "\x1b[35m";
     pub const BRIGHT_MAGENTA: &str = "\x1b[95m";
     pub const WHITE: &str = "\x1b[37m";
@@ -1098,9 +1101,8 @@ pub fn run_demo() {
     let snapshot = TreeBuilder::build_demo();
     render_terminal(&snapshot);
 
-    println!("\n{}Demo complete.{} Use {} to generate an HTML file.",
-        colors::BOLD, colors::RESET,
-        "--html <file>");
+    println!("\n{}Demo complete.{} Use --html <file> to generate an HTML file.",
+        colors::BOLD, colors::RESET);
 }
 
 /// Run the HTML dashboard generation.
