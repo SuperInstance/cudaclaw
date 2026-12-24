@@ -58,10 +58,10 @@
 //
 // ============================================================
 
-#[cfg(feature = "nvrtc")]
-use std::ffi::CString;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+#[cfg(feature = "nvrtc")]
+use std::ffi::CString;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 // ============================================================
@@ -149,17 +149,11 @@ extern "C" {
 
     fn nvrtcGetPTXSize(prog: NvrtcProgramPtr, size: *mut usize) -> i32;
 
-    fn nvrtcGetPTX(
-        prog: NvrtcProgramPtr,
-        ptx: *mut std::os::raw::c_char,
-    ) -> i32;
+    fn nvrtcGetPTX(prog: NvrtcProgramPtr, ptx: *mut std::os::raw::c_char) -> i32;
 
     fn nvrtcGetProgramLogSize(prog: NvrtcProgramPtr, size: *mut usize) -> i32;
 
-    fn nvrtcGetProgramLog(
-        prog: NvrtcProgramPtr,
-        log: *mut std::os::raw::c_char,
-    ) -> i32;
+    fn nvrtcGetProgramLog(prog: NvrtcProgramPtr, log: *mut std::os::raw::c_char) -> i32;
 
     fn nvrtcVersion(major: *mut i32, minor: *mut i32) -> i32;
 }
@@ -512,9 +506,8 @@ impl NvrtcCompiler {
         let start = Instant::now();
 
         // Convert source and name to C strings.
-        let c_source = CString::new(source).map_err(|e| {
-            NvrtcError::InvalidSource(format!("Source contains null byte: {}", e))
-        })?;
+        let c_source = CString::new(source)
+            .map_err(|e| NvrtcError::InvalidSource(format!("Source contains null byte: {}", e)))?;
         let c_name = CString::new(program_name).map_err(|e| {
             NvrtcError::InvalidSource(format!("Program name contains null byte: {}", e))
         })?;
@@ -602,9 +595,8 @@ impl NvrtcCompiler {
         }
 
         let mut log_buf: Vec<u8> = vec![0u8; log_size];
-        let result = unsafe {
-            nvrtcGetProgramLog(prog, log_buf.as_mut_ptr() as *mut std::os::raw::c_char)
-        };
+        let result =
+            unsafe { nvrtcGetProgramLog(prog, log_buf.as_mut_ptr() as *mut std::os::raw::c_char) };
         if !NvrtcResult::from_i32(result).is_success() {
             return String::new();
         }
@@ -698,9 +690,7 @@ impl NvrtcCompiler {
 
         // Ramify-standard flags.
         options.extra_flags.push("--use_fast_math".to_string());
-        options
-            .extra_flags
-            .push("--std=c++17".to_string());
+        options.extra_flags.push("--std=c++17".to_string());
         options
             .extra_flags
             .push("--extensible-whole-program".to_string());
@@ -721,11 +711,7 @@ impl NvrtcCompiler {
         options: &CompileOptions,
     ) -> Result<CompilationResult, NvrtcError> {
         // Feature not enabled — always fall back to simulated.
-        self.compile_simulated(
-            _source,
-            program_name,
-            options,
-        )
+        self.compile_simulated(_source, program_name, options)
     }
 }
 
@@ -739,15 +725,8 @@ impl NvrtcCompiler {
 /// generates a minimal PTX program that documents the kernels
 /// and their parameters. The output is valid PTX syntax but
 /// the kernel bodies are stubs (immediate return).
-fn generate_simulated_ptx(
-    source: &str,
-    program_name: &str,
-    options: &CompileOptions,
-) -> String {
-    let arch_version = options
-        .gpu_arch
-        .strip_prefix("compute_")
-        .unwrap_or("70");
+fn generate_simulated_ptx(source: &str, program_name: &str, options: &CompileOptions) -> String {
+    let arch_version = options.gpu_arch.strip_prefix("compute_").unwrap_or("70");
 
     let mut ptx = String::new();
     ptx.push_str(&format!(
@@ -798,11 +777,7 @@ fn generate_simulated_ptx(
             ));
             for (i, param) in kernel.params.iter().enumerate() {
                 let ptx_type = cuda_type_to_ptx(&param.param_type);
-                let comma = if i + 1 < kernel.params.len() {
-                    ","
-                } else {
-                    ""
-                };
+                let comma = if i + 1 < kernel.params.len() { "," } else { "" };
                 ptx.push_str(&format!(
                     "    .param {} {}{}    // {}\n",
                     ptx_type, param.name, comma, param.param_type
@@ -904,8 +879,7 @@ fn parse_params(param_str: &str) -> Vec<KernelParam> {
 
         let name = tokens.last().unwrap().trim_start_matches('*').to_string();
         let param_type = if tokens.len() > 1 {
-            tokens[..tokens.len() - 1].join(" ")
-                + if param.contains('*') { "*" } else { "" }
+            tokens[..tokens.len() - 1].join(" ") + if param.contains('*') { "*" } else { "" }
         } else {
             tokens[0].to_string()
         };

@@ -46,17 +46,17 @@ impl From<u32> for CommandType {
 #[repr(C, packed(4))]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Command {
-    pub cmd_type: u32,      // 0-3 bytes
-    pub id: u32,            // 4-7 bytes
-    pub timestamp: u64,     // 8-15 bytes
-    pub data_a: f32,        // 16-19 bytes
-    pub data_b: f32,        // 20-23 bytes
-    pub result: f32,        // 24-27 bytes
-    pub batch_data: u64,    // 28-35 bytes
-    pub batch_count: u32,   // 36-39 bytes
-    pub _padding: u32,      // 40-43 bytes
-    pub result_code: u32,   // 44-47 bytes
-    // Total: 48 bytes
+    pub cmd_type: u32,    // 0-3 bytes
+    pub id: u32,          // 4-7 bytes
+    pub timestamp: u64,   // 8-15 bytes
+    pub data_a: f32,      // 16-19 bytes
+    pub data_b: f32,      // 20-23 bytes
+    pub result: f32,      // 24-27 bytes
+    pub batch_data: u64,  // 28-35 bytes
+    pub batch_count: u32, // 36-39 bytes
+    pub _padding: u32,    // 40-43 bytes
+    pub result_code: u32, // 44-47 bytes
+                          // Total: 48 bytes
 }
 
 impl Command {
@@ -118,15 +118,15 @@ pub const COMMAND_QUEUE_ALIGNMENT: usize = 128; // Must match CUDA's __align__(1
 #[repr(C, packed(8))]
 #[derive(Clone, Copy)]
 pub struct CommandQueueHost {
-    pub buffer: [Command; QUEUE_SIZE],       // offset 0,    49,152 bytes - Command ring buffer
-    pub status: u32,                         // offset 49,152, 4 bytes  - Queue status
-    pub head: u32,                           // offset 49,156, 4 bytes  - Write index (Rust)
-    pub tail: u32,                           // offset 49,160, 4 bytes  - Read index (GPU)
-    pub is_running: bool,                    // offset 49,164, 1 byte   - Running flag
-    pub _padding: [u8; 3],                   // offset 49,165, 3 bytes  - Alignment padding
-    pub commands_sent: u64,                  // offset 49,168, 8 bytes - Total commands sent
-    pub commands_processed: u64,             // offset 49,176, 8 bytes - Total commands processed
-    pub _stats_padding: [u8; 8],             // offset 49,184, 8 bytes - Reserved for future use
+    pub buffer: [Command; QUEUE_SIZE], // offset 0,    49,152 bytes - Command ring buffer
+    pub status: u32,                   // offset 49,152, 4 bytes  - Queue status
+    pub head: u32,                     // offset 49,156, 4 bytes  - Write index (Rust)
+    pub tail: u32,                     // offset 49,160, 4 bytes  - Read index (GPU)
+    pub is_running: bool,              // offset 49,164, 1 byte   - Running flag
+    pub _padding: [u8; 3],             // offset 49,165, 3 bytes  - Alignment padding
+    pub commands_sent: u64,            // offset 49,168, 8 bytes - Total commands sent
+    pub commands_processed: u64,       // offset 49,176, 8 bytes - Total commands processed
+    pub _stats_padding: [u8; 8],       // offset 49,184, 8 bytes - Reserved for future use
 }
 
 // Compile-time assertion to ensure CommandQueue size matches CUDA
@@ -157,7 +157,7 @@ unsafe impl cust::memory::DeviceCopy for CommandQueueHost {}
 #[cfg(feature = "cuda")]
 pub struct CudaClawExecutor {
     module: cust::module::Module,
-    pub queue: cust::memory::UnifiedBuffer<CommandQueueHost>,  // Made public for external access
+    pub queue: cust::memory::UnifiedBuffer<CommandQueueHost>, // Made public for external access
     stream: cust::stream::Stream,
     kernel_running: bool,
     kernel_variant: KernelVariant,
@@ -174,48 +174,58 @@ impl CudaClawExecutor {
         let ptx_bytes = match kernel_variant {
             KernelVariant::Baseline => include_bytes!("../../kernels/executor.ptx"),
             KernelVariant::L1Preferred => include_bytes!("../../kernels/executor_l1_pref.ptx"),
-            KernelVariant::ShmemPreferred => include_bytes!("../../kernels/executor_shmem_pref.ptx"),
+            KernelVariant::ShmemPreferred => {
+                include_bytes!("../../kernels/executor_shmem_pref.ptx")
+            }
             KernelVariant::L1Equal => include_bytes!("../../kernels/executor_l1_equal.ptx"),
             KernelVariant::Unroll(factor) => {
-                let ptx = crate::installer::nvrtc_muscle_compiler::generate_kernel_ptx_from_template(
-                    factor, 0, 0, 0, 0, 0, false, // Only unroll factor matters for this variant
-                );
+                let ptx =
+                    crate::installer::nvrtc_muscle_compiler::generate_kernel_ptx_from_template(
+                        factor, 0, 0, 0, 0, 0,
+                        false, // Only unroll factor matters for this variant
+                    );
                 ptx.into_bytes()
             }
             KernelVariant::IdleSleep(ns) => {
-                let ptx = crate::installer::nvrtc_muscle_compiler::generate_kernel_ptx_from_template(
-                    0, ns, 0, 0, 0, 0, false,
-                );
+                let ptx =
+                    crate::installer::nvrtc_muscle_compiler::generate_kernel_ptx_from_template(
+                        0, ns, 0, 0, 0, 0, false,
+                    );
                 ptx.into_bytes()
             }
             KernelVariant::WarpAggregatedCas => {
-                let ptx = crate::installer::nvrtc_muscle_compiler::generate_kernel_ptx_from_template(
-                    0, 0, 0, 0, 0, 0, true,
-                );
+                let ptx =
+                    crate::installer::nvrtc_muscle_compiler::generate_kernel_ptx_from_template(
+                        0, 0, 0, 0, 0, 0, true,
+                    );
                 ptx.into_bytes()
             }
             KernelVariant::SoaLayout => {
-                let ptx = crate::installer::nvrtc_muscle_compiler::generate_kernel_ptx_from_template(
-                    0, 0, 0, 0, 0, 1, false,
-                );
+                let ptx =
+                    crate::installer::nvrtc_muscle_compiler::generate_kernel_ptx_from_template(
+                        0, 0, 0, 0, 0, 1, false,
+                    );
                 ptx.into_bytes()
             }
             KernelVariant::L1CachePref(pref) => {
-                let ptx = crate::installer::nvrtc_muscle_compiler::generate_kernel_ptx_from_template(
-                    0, 0, 0, pref, 0, 0, false,
-                );
+                let ptx =
+                    crate::installer::nvrtc_muscle_compiler::generate_kernel_ptx_from_template(
+                        0, 0, 0, pref, 0, 0, false,
+                    );
                 ptx.into_bytes()
             }
             KernelVariant::SharedMemory(bytes) => {
-                let ptx = crate::installer::nvrtc_muscle_compiler::generate_kernel_ptx_from_template(
-                    0, 0, bytes, 0, 0, 0, false,
-                );
+                let ptx =
+                    crate::installer::nvrtc_muscle_compiler::generate_kernel_ptx_from_template(
+                        0, 0, bytes, 0, 0, 0, false,
+                    );
                 ptx.into_bytes()
             }
             KernelVariant::BlockSize(size) => {
-                let ptx = crate::installer::nvrtc_muscle_compiler::generate_kernel_ptx_from_template(
-                    0, 0, 0, 0, size, 0, false,
-                );
+                let ptx =
+                    crate::installer::nvrtc_muscle_compiler::generate_kernel_ptx_from_template(
+                        0, 0, 0, 0, size, 0, false,
+                    );
                 ptx.into_bytes()
             }
         };
@@ -367,10 +377,24 @@ mod tests {
         assert_eq!(host, [0, 4, 8, 16, 20, 24, 28, 36, 40, 44]);
 
         let header = include_str!("../kernels/shared_types.h");
-        let body = header.split("struct Command {").nth(1).unwrap().split("};").next().unwrap();
+        let body = header
+            .split("struct Command {")
+            .nth(1)
+            .unwrap()
+            .split("};")
+            .next()
+            .unwrap();
         let kernel: Vec<usize> = body
             .lines()
-            .filter_map(|l| l.split("// offset ").nth(1)?.split(',').next()?.trim().parse().ok())
+            .filter_map(|l| {
+                l.split("// offset ")
+                    .nth(1)?
+                    .split(',')
+                    .next()?
+                    .trim()
+                    .parse()
+                    .ok()
+            })
             .collect();
         assert_eq!(kernel, host, "the header documents a different layout");
 
@@ -495,15 +519,21 @@ mod tests {
         let mut handles = vec![];
         for i in 0..num_threads {
             let mut queue_host = executor.queue.as_host_mut(); // This will not work correctly with multiple threads
-            // This line is problematic for concurrent access. We need to find a way to share the UnifiedBuffer.
-            // For now, this test will likely fail or have race conditions if run as-is.
-            // A proper concurrent test would involve passing a shared reference/pointer to the queue.
+                                                               // This line is problematic for concurrent access. We need to find a way to share the UnifiedBuffer.
+                                                               // For now, this test will likely fail or have race conditions if run as-is.
+                                                               // A proper concurrent test would involve passing a shared reference/pointer to the queue.
 
             let handle = std::thread::spawn(move || {
                 let mut pushed_count = 0;
                 for j in 0..num_commands_per_thread {
-                    let cmd = Command::new(CommandType::Custom, (i * num_commands_per_thread + j) as u32);
-                    if crate::lock_free_queue::LockFreeCommandQueue::push_command(&mut queue_host, cmd) {
+                    let cmd = Command::new(
+                        CommandType::Custom,
+                        (i * num_commands_per_thread + j) as u32,
+                    );
+                    if crate::lock_free_queue::LockFreeCommandQueue::push_command(
+                        &mut queue_host,
+                        cmd,
+                    ) {
                         pushed_count += 1;
                     }
                 }
@@ -520,4 +550,3 @@ mod tests {
         executor.stop_kernel().unwrap();
     }
 }
-

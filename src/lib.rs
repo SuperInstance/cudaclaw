@@ -18,10 +18,10 @@ pub mod gpu_metrics;
 pub mod installer;
 pub mod lock_free_queue;
 pub mod ml_feedback;
+pub mod monitor;
 pub mod ramify;
 pub mod ramify_monitor;
 pub mod runtime;
 pub mod spreadsheet_bridge;
-pub mod monitor;
 #[cfg(feature = "cuda")]
 pub mod volatile_dispatcher;

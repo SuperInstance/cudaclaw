@@ -1,6 +1,5 @@
-
-use serde::{Deserialize, Serialize};
 use reqwest::Client;
+use serde::{Deserialize, Serialize};
 use std::env;
 
 use crate::installer::hardware_probe::HardwareProfile;
@@ -24,7 +23,8 @@ impl LlmClient {
     pub fn new() -> Result<Self, Box<dyn std::error::Error>> {
         dotenv::dotenv().ok();
 
-        let base_url = env::var("LLM_BASE_URL").unwrap_or_else(|_| "https://api.openai.com/v1".to_string());
+        let base_url =
+            env::var("LLM_BASE_URL").unwrap_or_else(|_| "https://api.openai.com/v1".to_string());
         let model_name = env::var("LLM_MODEL_NAME").unwrap_or_else(|_| "gpt-3.5-turbo".to_string());
         let api_key = env::var("LLM_API_KEY")?;
 
@@ -81,9 +81,15 @@ The JSON object should contain the following keys: 'block_size', 'warps_per_bloc
             .json::<serde_json::Value>()
             .await?;
 
-        let choices = response["choices"].as_array().ok_or("Invalid response format: missing 'choices'")?;
-        let first = choices.first().ok_or("Invalid response format: 'choices' is empty")?;
-        let message = first["message"]["content"].as_str().ok_or("Invalid response format: missing 'content'")?;
+        let choices = response["choices"]
+            .as_array()
+            .ok_or("Invalid response format: missing 'choices'")?;
+        let first = choices
+            .first()
+            .ok_or("Invalid response format: 'choices' is empty")?;
+        let message = first["message"]["content"]
+            .as_str()
+            .ok_or("Invalid response format: missing 'content'")?;
 
         let params: OptimizationParameters = serde_json::from_str(message)?;
 
@@ -91,9 +97,9 @@ The JSON object should contain the following keys: 'block_size', 'warps_per_bloc
         if params.block_size > hardware_profile.max_threads_per_block {
             return Err(format!(
                 "LLM suggested block_size {} exceeds hardware limit of {}",
-                params.block_size,
-                hardware_profile.max_threads_per_block
-            ).into());
+                params.block_size, hardware_profile.max_threads_per_block
+            )
+            .into());
         }
 
         Ok(params)

@@ -177,8 +177,10 @@ impl ExecutionLog {
         let p99 = latencies[p99_idx.min(total - 1)];
 
         // Coalescing and occupancy averages.
-        let avg_coal: f64 = self.entries.iter().map(|e| e.coalescing_ratio).sum::<f64>() / total as f64;
-        let avg_occ: f64 = self.entries.iter().map(|e| e.warp_occupancy).sum::<f64>() / total as f64;
+        let avg_coal: f64 =
+            self.entries.iter().map(|e| e.coalescing_ratio).sum::<f64>() / total as f64;
+        let avg_occ: f64 =
+            self.entries.iter().map(|e| e.warp_occupancy).sum::<f64>() / total as f64;
 
         ExecutionSummary {
             total_entries: total,

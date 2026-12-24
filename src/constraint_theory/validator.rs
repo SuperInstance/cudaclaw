@@ -10,9 +10,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::dna::{
-    ConstraintDna, ConstraintSeverity, SuperConstraint,
-};
+use super::dna::{ConstraintDna, ConstraintSeverity, SuperConstraint};
 
 // ============================================================
 // Operation Context
@@ -178,7 +176,10 @@ impl ConstraintValidator {
 
             let msg = format!(
                 "[{}] {} — {} (actual: {})",
-                constraint.id, constraint.name, constraint.value.describe(), detail
+                constraint.id,
+                constraint.name,
+                constraint.value.describe(),
+                detail
             );
 
             if satisfied {
@@ -206,35 +207,56 @@ impl ConstraintValidator {
             // ── Resource ──
             "resource.register_budget" => {
                 let actual = ctx.registers_needed as f64;
-                (constraint.value.check_f64(actual), format!("{}", ctx.registers_needed))
+                (
+                    constraint.value.check_f64(actual),
+                    format!("{}", ctx.registers_needed),
+                )
             }
             "resource.shared_memory_ceiling" => {
                 let actual = ctx.shared_memory_needed as f64;
-                (constraint.value.check_f64(actual), format!("{} bytes", ctx.shared_memory_needed))
+                (
+                    constraint.value.check_f64(actual),
+                    format!("{} bytes", ctx.shared_memory_needed),
+                )
             }
             "resource.warp_slot_limit" => {
                 let actual = ctx.warps_needed as f64;
-                (constraint.value.check_f64(actual), format!("{}", ctx.warps_needed))
+                (
+                    constraint.value.check_f64(actual),
+                    format!("{}", ctx.warps_needed),
+                )
             }
             "resource.thread_budget" => {
                 let actual = ctx.threads_needed as f64;
-                (constraint.value.check_f64(actual), format!("{}", ctx.threads_needed))
+                (
+                    constraint.value.check_f64(actual),
+                    format!("{}", ctx.threads_needed),
+                )
             }
 
             // ── Latency ──
             "latency.p99_rtt_ceiling" => {
                 let actual = ctx.estimated_latency_us;
-                (constraint.value.check_f64(actual), format!("{:.2} µs", actual))
+                (
+                    constraint.value.check_f64(actual),
+                    format!("{:.2} µs", actual),
+                )
             }
             "latency.push_latency_ceiling" => {
                 // Push latency is a fraction of total RTT; approximate as 25%.
                 let push_est = ctx.estimated_latency_us * 0.25;
-                (constraint.value.check_f64(push_est), format!("{:.2} µs (est)", push_est))
+                (
+                    constraint.value.check_f64(push_est),
+                    format!("{:.2} µs (est)", push_est),
+                )
             }
             "latency.pcie_transfer_budget" => {
                 // PCIe is another fraction; approximate as 40%.
                 let pcie_est = ctx.estimated_latency_us * 0.4;
-                (constraint.value.check_f64(pcie_est), format!("{:.2} µs (est)", pcie_est))
+                (
+                    constraint.value.check_f64(pcie_est),
+                    format!("{:.2} µs (est)", pcie_est),
+                )
             }
 
             // ── Correctness ──
@@ -247,38 +269,40 @@ impl ConstraintValidator {
                     Some(pred) => ctx.timestamp > pred,
                     None => true, // First write is always valid.
                 };
-                (ok, format!(
-                    "ts={}, pred={:?}",
-                    ctx.timestamp, ctx.predecessor_timestamp
-                ))
+                (
+                    ok,
+                    format!("ts={}, pred={:?}", ctx.timestamp, ctx.predecessor_timestamp),
+                )
             }
             "correctness.timestamp_ordering" => {
                 let ok = match ctx.predecessor_timestamp {
                     Some(pred) => ctx.timestamp > pred,
                     None => true,
                 };
-                (ok, format!(
-                    "ts={}, pred={:?}",
-                    ctx.timestamp, ctx.predecessor_timestamp
-                ))
+                (
+                    ok,
+                    format!("ts={}, pred={:?}", ctx.timestamp, ctx.predecessor_timestamp),
+                )
             }
 
             // ── Efficiency ──
-            "efficiency.min_warp_occupancy" => {
-                (constraint.value.check_f64(ctx.warp_occupancy),
-                 format!("{:.2}", ctx.warp_occupancy))
-            }
-            "efficiency.min_coalescing_ratio" => {
-                (constraint.value.check_f64(ctx.coalescing_ratio),
-                 format!("{:.2}", ctx.coalescing_ratio))
-            }
+            "efficiency.min_warp_occupancy" => (
+                constraint.value.check_f64(ctx.warp_occupancy),
+                format!("{:.2}", ctx.warp_occupancy),
+            ),
+            "efficiency.min_coalescing_ratio" => (
+                constraint.value.check_f64(ctx.coalescing_ratio),
+                format!("{:.2}", ctx.coalescing_ratio),
+            ),
             "efficiency.idle_power_ceiling" => {
                 // We don't have live power data; always pass.
                 (true, "no live data".into())
             }
 
             // ── Biological ──
-            "biological.nutrient_floor" | "biological.prune_cooldown_ms" | "biological.branch_hysteresis_ms" => {
+            "biological.nutrient_floor"
+            | "biological.prune_cooldown_ms"
+            | "biological.branch_hysteresis_ms" => {
                 // These are evaluated by the Ramify engine, not per-operation.
                 (true, "evaluated by Ramify engine".into())
             }
@@ -341,7 +365,10 @@ mod tests {
         ctx.registers_needed = 70000; // Exceeds 32768
         let verdict = v.validate(&ctx);
         assert_eq!(verdict.kind, VerdictKind::Fail);
-        assert!(verdict.failures.iter().any(|f| f.contains("register_budget")));
+        assert!(verdict
+            .failures
+            .iter()
+            .any(|f| f.contains("register_budget")));
     }
 
     #[test]
@@ -360,7 +387,10 @@ mod tests {
         ctx.estimated_latency_us = 15.0; // Exceeds 8.0
         let verdict = v.validate(&ctx);
         assert_eq!(verdict.kind, VerdictKind::Fail);
-        assert!(verdict.failures.iter().any(|f| f.contains("p99_rtt_ceiling")));
+        assert!(verdict
+            .failures
+            .iter()
+            .any(|f| f.contains("p99_rtt_ceiling")));
     }
 
     #[test]
@@ -372,7 +402,10 @@ mod tests {
         ctx.predecessor_timestamp = Some(100); // 50 < 100 → violation
         let verdict = v.validate(&ctx);
         assert_eq!(verdict.kind, VerdictKind::Fail);
-        assert!(verdict.failures.iter().any(|f| f.contains("crdt_monotonicity")));
+        assert!(verdict
+            .failures
+            .iter()
+            .any(|f| f.contains("crdt_monotonicity")));
     }
 
     #[test]
@@ -382,7 +415,10 @@ mod tests {
         ctx.coalescing_ratio = 0.3; // Below 0.75
         let verdict = v.validate(&ctx);
         // Coalescing is Warning severity, not Critical.
-        assert!(verdict.warnings.iter().any(|w| w.contains("coalescing_ratio")));
+        assert!(verdict
+            .warnings
+            .iter()
+            .any(|w| w.contains("coalescing_ratio")));
     }
 
     #[test]
@@ -406,6 +442,9 @@ mod tests {
         // Even though timestamps are "wrong", it's not a CRDT write.
         let verdict = v.validate(&ctx);
         // timestamp_ordering still catches this
-        assert!(verdict.failures.iter().any(|f| f.contains("timestamp_ordering")));
+        assert!(verdict
+            .failures
+            .iter()
+            .any(|f| f.contains("timestamp_ordering")));
     }
 }

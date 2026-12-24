@@ -283,9 +283,7 @@ impl PtxTemplate {
         let mut ptx = self.ptx_source.clone();
         for (name, spec) in &self.parameters {
             let placeholder = format!("{{{{{}}}}}", name);
-            let value = values
-                .get(name)
-                .unwrap_or(&spec.default);
+            let value = values.get(name).unwrap_or(&spec.default);
             ptx = ptx.replace(&placeholder, value);
         }
         ptx
@@ -492,8 +490,8 @@ impl BranchRegistry {
             let template = &self.templates[tid];
 
             // Check if this template targets the current pattern.
-            let dominated_by_pattern = template.target_patterns.is_empty()
-                || template.target_patterns.contains(pattern);
+            let dominated_by_pattern =
+                template.target_patterns.is_empty() || template.target_patterns.contains(pattern);
             if !dominated_by_pattern {
                 continue;
             }
@@ -673,13 +671,49 @@ $L_exit:
         "Ramified cell update kernel — pattern-adaptive coalescing",
         ptx_source,
     )
-    .with_parameter("BLOCK_SIZE", "128", "Threads per block", &["32", "64", "128", "256", "512"])
-    .with_parameter("UNROLL_FACTOR", "4", "Loop unroll factor", &["1", "2", "4", "8"])
-    .with_parameter("COALESCE_STRATEGY", "SEQUENTIAL", "Memory coalescing strategy",
-        &["SEQUENTIAL", "STRIDED", "RANDOM", "TILE_TRANSPOSE", "DIAGONAL", "HOTSPOT"])
-    .with_parameter("USE_L1_CACHE", "1", "Enable L1 cache (0=bypass via ldg)", &["0", "1"])
-    .with_parameter("PREFETCH_DISTANCE", "2", "Prefetch distance in iterations", &["0", "1", "2", "4"])
-    .with_parameter("MIN_SM", "70", "Minimum SM architecture version", &["60", "70", "75", "80", "86", "89", "90"])
+    .with_parameter(
+        "BLOCK_SIZE",
+        "128",
+        "Threads per block",
+        &["32", "64", "128", "256", "512"],
+    )
+    .with_parameter(
+        "UNROLL_FACTOR",
+        "4",
+        "Loop unroll factor",
+        &["1", "2", "4", "8"],
+    )
+    .with_parameter(
+        "COALESCE_STRATEGY",
+        "SEQUENTIAL",
+        "Memory coalescing strategy",
+        &[
+            "SEQUENTIAL",
+            "STRIDED",
+            "RANDOM",
+            "TILE_TRANSPOSE",
+            "DIAGONAL",
+            "HOTSPOT",
+        ],
+    )
+    .with_parameter(
+        "USE_L1_CACHE",
+        "1",
+        "Enable L1 cache (0=bypass via ldg)",
+        &["0", "1"],
+    )
+    .with_parameter(
+        "PREFETCH_DISTANCE",
+        "2",
+        "Prefetch distance in iterations",
+        &["0", "1", "2", "4"],
+    )
+    .with_parameter(
+        "MIN_SM",
+        "70",
+        "Minimum SM architecture version",
+        &["60", "70", "75", "80", "86", "89", "90"],
+    )
     .with_target_patterns(vec![
         AccessPattern::Sequential,
         AccessPattern::BulkSequential,
@@ -772,10 +806,24 @@ $L_merge_exit:
         "Ramified CRDT merge kernel — last-writer-wins with coalesced access",
         ptx_source,
     )
-    .with_parameter("BLOCK_SIZE", "256", "Threads per block", &["64", "128", "256", "512"])
-    .with_parameter("COALESCE_STRATEGY", "SEQUENTIAL", "Memory access strategy",
-        &["SEQUENTIAL", "STRIDED", "RANDOM"])
-    .with_parameter("MIN_SM", "70", "Minimum SM architecture version", &["60", "70", "75", "80"])
+    .with_parameter(
+        "BLOCK_SIZE",
+        "256",
+        "Threads per block",
+        &["64", "128", "256", "512"],
+    )
+    .with_parameter(
+        "COALESCE_STRATEGY",
+        "SEQUENTIAL",
+        "Memory access strategy",
+        &["SEQUENTIAL", "STRIDED", "RANDOM"],
+    )
+    .with_parameter(
+        "MIN_SM",
+        "70",
+        "Minimum SM architecture version",
+        &["60", "70", "75", "80"],
+    )
 }
 
 // ============================================================
@@ -795,7 +843,10 @@ mod tests {
         }
         let pattern = window.detect_pattern();
         assert!(
-            matches!(pattern, AccessPattern::Sequential | AccessPattern::BulkSequential),
+            matches!(
+                pattern,
+                AccessPattern::Sequential | AccessPattern::BulkSequential
+            ),
             "Expected Sequential or BulkSequential, got {:?}",
             pattern
         );
@@ -851,12 +902,10 @@ mod tests {
         let mut window = AccessWindow::new(64, 100);
         // Pseudo-random-ish indices.
         let randoms = [
-            42, 917, 3, 1050, 7, 888, 500, 12, 999, 4, 731, 62,
-            401, 19, 843, 555, 2, 678, 100, 37, 821, 456, 11, 990,
-            333, 77, 612, 50, 940, 28, 703, 444, 15, 876, 222, 68,
-            509, 33, 891, 160, 44, 760, 300, 88, 634, 21, 555, 92,
-            416, 71, 800, 290, 55, 670, 180, 39, 740, 320, 66, 590,
-            210, 48, 850, 130,
+            42, 917, 3, 1050, 7, 888, 500, 12, 999, 4, 731, 62, 401, 19, 843, 555, 2, 678, 100, 37,
+            821, 456, 11, 990, 333, 77, 612, 50, 940, 28, 703, 444, 15, 876, 222, 68, 509, 33, 891,
+            160, 44, 760, 300, 88, 634, 21, 555, 92, 416, 71, 800, 290, 55, 670, 180, 39, 740, 320,
+            66, 590, 210, 48, 850, 130,
         ];
         for &r in &randoms {
             window.record(r);
@@ -875,9 +924,18 @@ mod tests {
         let constants = constants_for_pattern(&AccessPattern::Sequential);
         let ptx = template.specialize(&constants);
 
-        assert!(ptx.contains("BLOCK_SIZE = 256"), "Block size should be 256 for sequential");
-        assert!(ptx.contains("UNROLL_FACTOR = 8"), "Unroll should be 8 for sequential");
-        assert!(!ptx.contains("{{"), "No unresolved placeholders should remain");
+        assert!(
+            ptx.contains("BLOCK_SIZE = 256"),
+            "Block size should be 256 for sequential"
+        );
+        assert!(
+            ptx.contains("UNROLL_FACTOR = 8"),
+            "Unroll should be 8 for sequential"
+        );
+        assert!(
+            !ptx.contains("{{"),
+            "No unresolved placeholders should remain"
+        );
     }
 
     #[test]
@@ -893,9 +951,15 @@ mod tests {
 
         let stats = registry.stats();
         assert_eq!(stats.templates_registered, 1);
-        assert!(stats.total_recompilations >= 1, "Should have recompiled at least once");
         assert!(
-            matches!(stats.current_pattern, Some(AccessPattern::Sequential) | Some(AccessPattern::BulkSequential)),
+            stats.total_recompilations >= 1,
+            "Should have recompiled at least once"
+        );
+        assert!(
+            matches!(
+                stats.current_pattern,
+                Some(AccessPattern::Sequential) | Some(AccessPattern::BulkSequential)
+            ),
             "Should detect sequential pattern"
         );
 
@@ -919,9 +983,21 @@ mod tests {
 
         for pattern in &patterns {
             let constants = constants_for_pattern(pattern);
-            assert!(constants.contains_key("BLOCK_SIZE"), "Missing BLOCK_SIZE for {:?}", pattern);
-            assert!(constants.contains_key("UNROLL_FACTOR"), "Missing UNROLL_FACTOR for {:?}", pattern);
-            assert!(constants.contains_key("COALESCE_STRATEGY"), "Missing COALESCE_STRATEGY for {:?}", pattern);
+            assert!(
+                constants.contains_key("BLOCK_SIZE"),
+                "Missing BLOCK_SIZE for {:?}",
+                pattern
+            );
+            assert!(
+                constants.contains_key("UNROLL_FACTOR"),
+                "Missing UNROLL_FACTOR for {:?}",
+                pattern
+            );
+            assert!(
+                constants.contains_key("COALESCE_STRATEGY"),
+                "Missing COALESCE_STRATEGY for {:?}",
+                pattern
+            );
         }
     }
 }

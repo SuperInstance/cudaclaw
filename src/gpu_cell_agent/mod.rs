@@ -37,14 +37,10 @@
 pub mod cell_agent;
 pub mod muscle_fiber;
 
-
 pub use cell_agent::{
-    CellAgent, CellAgentState, CellAgentGrid, AgentKernelConfig,
-    CellAgentSoA, AgentExecutionRecord,
+    AgentExecutionRecord, AgentKernelConfig, CellAgent, CellAgentGrid, CellAgentSoA, CellAgentState,
 };
-pub use muscle_fiber::{
-    MuscleFiber, FiberRegistry, FiberType, FiberPerformanceProfile,
-};
+pub use muscle_fiber::{FiberPerformanceProfile, FiberRegistry, FiberType, MuscleFiber};
 
 // ============================================================
 // CLI Integration
@@ -128,11 +124,19 @@ pub fn run_demo(rows: u32, cols: u32) {
 
     // Create agent grid.
     let mut grid = CellAgentGrid::new(rows, cols);
-    println!("━━━ Agent Grid: {}x{} = {} cells ━━━", rows, cols, rows * cols);
+    println!(
+        "━━━ Agent Grid: {}x{} = {} cells ━━━",
+        rows,
+        cols,
+        rows * cols
+    );
 
     // Create fiber registry.
     let registry = FiberRegistry::default_fibers();
-    println!("━━━ Muscle Fibers: {} available ━━━", registry.fiber_count());
+    println!(
+        "━━━ Muscle Fibers: {} available ━━━",
+        registry.fiber_count()
+    );
     for fiber in registry.all_fibers() {
         println!(
             "  [{}] {} — block_size={}, regs_per_thread={}, shmem={}",
@@ -174,8 +178,11 @@ pub fn run_demo(rows: u32, cols: u32) {
         grid.record_execution(record.clone());
         println!(
             "  Cell({},0): {:.1} µs, {} regs, {} shmem, fiber={}",
-            i, record.execution_time_us, record.registers_used,
-            record.shared_memory_used, record.fiber_type
+            i,
+            record.execution_time_us,
+            record.registers_used,
+            record.shared_memory_used,
+            record.fiber_type
         );
     }
 

@@ -124,7 +124,8 @@ impl DnaMutator {
                         applied: false,
                         old_value_desc: constraint.value.describe(),
                         new_value_desc: rec.proposed_value.describe(),
-                        reason: "Relaxation exceeds 50% safety limit for critical constraint".into(),
+                        reason: "Relaxation exceeds 50% safety limit for critical constraint"
+                            .into(),
                     };
                 }
             }
@@ -137,7 +138,10 @@ impl DnaMutator {
                 applied: false,
                 old_value_desc: constraint.value.describe(),
                 new_value_desc: rec.proposed_value.describe(),
-                reason: format!("Confidence {:.0}% below 30% threshold", rec.confidence * 100.0),
+                reason: format!(
+                    "Confidence {:.0}% below 30% threshold",
+                    rec.confidence * 100.0
+                ),
             };
         }
 
@@ -145,7 +149,8 @@ impl DnaMutator {
         let old_desc = constraint.value.describe();
         let new_desc = rec.proposed_value.describe();
 
-        self.dna.mutate_constraint(&rec.constraint_id, rec.proposed_value.clone());
+        self.dna
+            .mutate_constraint(&rec.constraint_id, rec.proposed_value.clone());
 
         MutationResult {
             constraint_id: rec.constraint_id.clone(),

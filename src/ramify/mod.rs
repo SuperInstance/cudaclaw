@@ -61,20 +61,14 @@ pub mod shared_memory_bridge;
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
 
-use ptx_branching::{
-    AccessPattern, BranchRegistry, BranchRegistryStats, CompiledBranch,
-};
-use nvrtc_compiler::{
-    NvrtcCompiler, CompilationResult, CudaCppTemplate,
-};
+use nvrtc_compiler::{CompilationResult, CudaCppTemplate, NvrtcCompiler};
+use ptx_branching::{AccessPattern, BranchRegistry, BranchRegistryStats, CompiledBranch};
 use resource_exhaustion::{
-    AgentResourceUsage, ExhaustionAction, ExhaustionThresholds,
-    ResourceExhaustionManager, ResourceExhaustionStats, SmRebalancer,
-    SmResourcePool,
+    AgentResourceUsage, ExhaustionAction, ExhaustionThresholds, ResourceExhaustionManager,
+    ResourceExhaustionStats, SmRebalancer, SmResourcePool,
 };
 use shared_memory_bridge::{
-    AgentEndpoint, AgentPair, BridgeEvent, BridgeManager,
-    BridgeManagerStats, CoLocationHint,
+    AgentEndpoint, AgentPair, BridgeEvent, BridgeManager, BridgeManagerStats, CoLocationHint,
 };
 
 // ============================================================
@@ -243,10 +237,7 @@ impl RamifyEngine {
         };
 
         RamifyEngine {
-            branch_registry: BranchRegistry::new(
-                config.access_window_size,
-                config.grid_cols,
-            ),
+            branch_registry: BranchRegistry::new(config.access_window_size, config.grid_cols),
             nvrtc_compiler: NvrtcCompiler::new(),
             cuda_templates: Vec::new(),
             nvrtc_cache: std::collections::HashMap::new(),
@@ -297,10 +288,7 @@ impl RamifyEngine {
     /// and pattern-specific constants to NVRTC for real compilation.
     ///
     /// Returns compilation results for all matching templates.
-    pub fn compile_nvrtc_for_pattern(
-        &mut self,
-        pattern: &AccessPattern,
-    ) -> Vec<CompilationResult> {
+    pub fn compile_nvrtc_for_pattern(&mut self, pattern: &AccessPattern) -> Vec<CompilationResult> {
         if !self.config.enable_nvrtc {
             return Vec::new();
         }
@@ -318,9 +306,7 @@ impl RamifyEngine {
         let templates: Vec<(String, String, String)> = self
             .cuda_templates
             .iter()
-            .filter(|t| {
-                t.target_patterns.is_empty() || t.target_patterns.contains(pattern)
-            })
+            .filter(|t| t.target_patterns.is_empty() || t.target_patterns.contains(pattern))
             .map(|t| (t.id.clone(), t.source.clone(), t.entry_point.clone()))
             .collect();
 
@@ -333,12 +319,10 @@ impl RamifyEngine {
             }
 
             let program_name = format!("{}.cu", id);
-            match self.nvrtc_compiler.compile_ramified(
-                source,
-                &program_name,
-                arch,
-                &constants,
-            ) {
+            match self
+                .nvrtc_compiler
+                .compile_ramified(source, &program_name, arch, &constants)
+            {
                 Ok(result) => {
                     self.nvrtc_cache.insert(cache_key, result.clone());
                     results.push(result);
@@ -383,12 +367,7 @@ impl RamifyEngine {
     ///
     /// The bridge manager tracks inter-agent communication frequency
     /// and may establish shared memory bridges for hot pairs.
-    pub fn record_agent_transfer(
-        &mut self,
-        src: &AgentEndpoint,
-        dst: &AgentEndpoint,
-        bytes: u64,
-    ) {
+    pub fn record_agent_transfer(&mut self, src: &AgentEndpoint, dst: &AgentEndpoint, bytes: u64) {
         if !self.config.enable_bridges {
             return;
         }
@@ -509,10 +488,7 @@ impl RamifyEngine {
     }
 
     /// Get resource usage for a specific agent.
-    pub fn agent_usage(
-        &self,
-        agent_id: &str,
-    ) -> Option<&AgentResourceUsage> {
+    pub fn agent_usage(&self, agent_id: &str) -> Option<&AgentResourceUsage> {
         self.resource_manager.get_agent_usage(agent_id)
     }
 
@@ -669,7 +645,10 @@ pub fn run_demo(config: RamifyConfig) {
                     "  ✦ Compiled branch: {} (pattern: {:?}, block_size: {})",
                     branch.branch_id,
                     branch.pattern,
-                    branch.constants.get("BLOCK_SIZE").unwrap_or(&"?".to_string()),
+                    branch
+                        .constants
+                        .get("BLOCK_SIZE")
+                        .unwrap_or(&"?".to_string()),
                 );
             }
         }
@@ -677,14 +656,18 @@ pub fn run_demo(config: RamifyConfig) {
 
     println!(
         "Pattern detected: {:?}",
-        engine.current_pattern().unwrap_or(ptx_branching::AccessPattern::Random)
+        engine
+            .current_pattern()
+            .unwrap_or(ptx_branching::AccessPattern::Random)
     );
     println!("Branches compiled: {}", branches_compiled);
 
     // Now switch to a strided pattern.
     println!("\nSwitching to strided pattern (stride=5)...");
     // Need to set cooldown to 0 for demo purposes.
-    engine.branch_registry.set_cooldown(Duration::from_millis(0));
+    engine
+        .branch_registry
+        .set_cooldown(Duration::from_millis(0));
     for i in 0..512u32 {
         if let Some(branches) = engine.observe_cell_access(i * 5) {
             for branch in &branches {
@@ -704,7 +687,10 @@ pub fn run_demo(config: RamifyConfig) {
 
     // ── Phase 1b: NVRTC Runtime Compilation ───────────────────
     println!("━━━ Phase 1b: NVRTC Runtime Compilation ━━━");
-    println!("NVRTC available: {}", engine.nvrtc_compiler().is_available());
+    println!(
+        "NVRTC available: {}",
+        engine.nvrtc_compiler().is_available()
+    );
     if let Some((major, minor)) = engine.nvrtc_compiler().version() {
         println!("NVRTC version:  {}.{}", major, minor);
     } else {
@@ -759,10 +745,11 @@ pub fn run_demo(config: RamifyConfig) {
     let events = engine.tick();
     for event in &events {
         if let RamifyEvent::Bridge(BridgeEvent::Created {
-                bridge_id,
-                pair_key,
-                sm_index,
-            }) = event {
+            bridge_id,
+            pair_key,
+            sm_index,
+        }) = event
+        {
             println!(
                 "  ✦ Bridge created: {} ({}) on SM {}",
                 bridge_id, pair_key, sm_index
@@ -845,7 +832,9 @@ pub fn run_demo(config: RamifyConfig) {
             }) => {
                 println!(
                     "  ⏸ THROTTLE: {} on SM {} — factor {:.0}%",
-                    agent_id, sm_index, throttle_factor * 100.0
+                    agent_id,
+                    sm_index,
+                    throttle_factor * 100.0
                 );
             }
             RamifyEvent::Exhaustion(ExhaustionAction::Harvest {
@@ -881,7 +870,10 @@ pub fn run_demo(config: RamifyConfig) {
     println!("Total events:       {}", stats.total_events);
     println!("Branches compiled:  {}", stats.branching.branches_compiled);
     println!("Active bridges:     {}", stats.bridges.active_bridges);
-    println!("Shmem utilization:  {:.1}%", stats.bridges.shmem_utilization_percent);
+    println!(
+        "Shmem utilization:  {:.1}%",
+        stats.bridges.shmem_utilization_percent
+    );
     println!(
         "Critical SMs:       {}/{}",
         stats.resources.critical_sm_count, stats.resources.sm_count
@@ -896,15 +888,53 @@ pub fn show_status(config: RamifyConfig) {
     println!("GPU Architecture:   {:?}", config.gpu_arch);
     println!("SM Count:           {}", config.sm_count);
     println!("Shared Mem/SM:      {} KB", config.shmem_per_sm / 1024);
-    println!("Reserved/SM:        {} KB", config.shmem_reserved_per_sm / 1024);
+    println!(
+        "Reserved/SM:        {} KB",
+        config.shmem_reserved_per_sm / 1024
+    );
     println!("Max Bridges:        {}", config.max_bridges);
     println!("Grid Columns:       {}", config.grid_cols);
     println!("Access Window:      {}", config.access_window_size);
-    println!("Branching:          {}", if config.enable_branching { "enabled" } else { "disabled" });
-    println!("Bridges:            {}", if config.enable_bridges { "enabled" } else { "disabled" });
-    println!("Resource Mgmt:      {}", if config.enable_resource_mgmt { "enabled" } else { "disabled" });
-    println!("Rebalancing:        {}", if config.enable_rebalancing { "enabled" } else { "disabled" });
-    println!("NVRTC:              {}", if config.enable_nvrtc { "enabled" } else { "disabled" });
+    println!(
+        "Branching:          {}",
+        if config.enable_branching {
+            "enabled"
+        } else {
+            "disabled"
+        }
+    );
+    println!(
+        "Bridges:            {}",
+        if config.enable_bridges {
+            "enabled"
+        } else {
+            "disabled"
+        }
+    );
+    println!(
+        "Resource Mgmt:      {}",
+        if config.enable_resource_mgmt {
+            "enabled"
+        } else {
+            "disabled"
+        }
+    );
+    println!(
+        "Rebalancing:        {}",
+        if config.enable_rebalancing {
+            "enabled"
+        } else {
+            "disabled"
+        }
+    );
+    println!(
+        "NVRTC:              {}",
+        if config.enable_nvrtc {
+            "enabled"
+        } else {
+            "disabled"
+        }
+    );
     println!("Tick Interval:      {:?}", config.tick_interval);
 }
 
@@ -941,7 +971,9 @@ mod tests {
         config.access_window_size = 64;
         let mut engine = RamifyEngine::new(config);
         engine.register_default_templates();
-        engine.branch_registry.set_cooldown(Duration::from_millis(0));
+        engine
+            .branch_registry
+            .set_cooldown(Duration::from_millis(0));
 
         // Feed sequential data.
         let mut compiled = false;
@@ -1054,9 +1086,7 @@ mod tests {
         assert!(!engine.cuda_templates.is_empty());
 
         // Compile for a sequential pattern.
-        let results = engine.compile_nvrtc_for_pattern(
-            &ptx_branching::AccessPattern::Sequential,
-        );
+        let results = engine.compile_nvrtc_for_pattern(&ptx_branching::AccessPattern::Sequential);
         assert!(!results.is_empty(), "Should compile at least one template");
 
         // All results should be simulated (no real NVRTC in CI).
@@ -1069,15 +1099,11 @@ mod tests {
         assert!(!engine.nvrtc_cache().is_empty());
 
         // Compiling again for the same pattern should use cache (no new results).
-        let results2 = engine.compile_nvrtc_for_pattern(
-            &ptx_branching::AccessPattern::Sequential,
-        );
+        let results2 = engine.compile_nvrtc_for_pattern(&ptx_branching::AccessPattern::Sequential);
         assert!(results2.is_empty(), "Should use cache on second call");
 
         // Different pattern should produce new results.
-        let results3 = engine.compile_nvrtc_for_pattern(
-            &ptx_branching::AccessPattern::Random,
-        );
+        let results3 = engine.compile_nvrtc_for_pattern(&ptx_branching::AccessPattern::Random);
         assert!(!results3.is_empty(), "Should compile for new pattern");
     }
 
@@ -1092,9 +1118,7 @@ mod tests {
         assert!(engine.cuda_templates.is_empty());
 
         // Compilation should return empty.
-        let results = engine.compile_nvrtc_for_pattern(
-            &ptx_branching::AccessPattern::Sequential,
-        );
+        let results = engine.compile_nvrtc_for_pattern(&ptx_branching::AccessPattern::Sequential);
         assert!(results.is_empty());
     }
 

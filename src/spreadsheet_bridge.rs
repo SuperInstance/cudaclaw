@@ -44,10 +44,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use crate::gpu_cell_agent::{
-    CellAgentGrid,
-};
 use crate::constraint_theory::geometric_twin::GeometricTwinMap;
+use crate::gpu_cell_agent::CellAgentGrid;
 
 // ============================================================
 // Cell Root — a spreadsheet cell mapped to a Cudaclaw root
@@ -121,7 +119,9 @@ impl CellRoot {
 
         // Hot = more than 50 accesses in the last 1000ms.
         let cutoff = now.saturating_sub(1000);
-        let recent_count = self.recent_access_times.iter()
+        let recent_count = self
+            .recent_access_times
+            .iter()
             .filter(|&&t| t >= cutoff)
             .count();
         self.is_hot = recent_count > 50;
@@ -239,10 +239,7 @@ pub enum RamificationEvent {
         access_rate: f64,
     },
     /// A cell cooled down from hot status.
-    CellCooledDown {
-        row: u32,
-        col: u32,
-    },
+    CellCooledDown { row: u32, col: u32 },
     /// A bulk region update was detected.
     BulkRegionUpdate {
         start_row: u32,
@@ -400,9 +397,12 @@ impl SpreadsheetBridge {
             // Hot cell detection.
             if root.is_hot && !was_hot {
                 let rate = root.recent_access_times.len() as f64;
-                self.pending_events.push(RamificationEvent::HotCellDetected {
-                    row, col, access_rate: rate,
-                });
+                self.pending_events
+                    .push(RamificationEvent::HotCellDetected {
+                        row,
+                        col,
+                        access_rate: rate,
+                    });
             }
         }
 
@@ -474,13 +474,14 @@ impl SpreadsheetBridge {
             root.dependent_count = rev_count;
 
             // Emit FormulaHarvested event.
-            self.pending_events.push(RamificationEvent::FormulaHarvested {
-                row,
-                col,
-                formula: formula.to_string(),
-                detected_pattern: pattern,
-                dependency_count: deps.len() as u32,
-            });
+            self.pending_events
+                .push(RamificationEvent::FormulaHarvested {
+                    row,
+                    col,
+                    formula: formula.to_string(),
+                    detected_pattern: pattern,
+                    dependency_count: deps.len() as u32,
+                });
 
             // Check fiber efficiency.
             root.fiber_efficiency = assessment.current_efficiency;
@@ -494,34 +495,40 @@ impl SpreadsheetBridge {
                     root.last_fiber_change_epoch = now;
 
                     // Update agent grid fiber assignment.
-                    self.agent_grid.assign_fiber(row, col, assessment.recommended_fiber.clone());
+                    self.agent_grid
+                        .assign_fiber(row, col, assessment.recommended_fiber.clone());
                     // Update twin map fiber affinity.
-                    self.twin_map.set_fiber_affinity(row, col, assessment.recommended_fiber.clone());
-
-                    self.pending_events.push(RamificationEvent::FiberReassignment {
+                    self.twin_map.set_fiber_affinity(
                         row,
                         col,
-                        old_fiber,
-                        new_fiber: assessment.recommended_fiber,
-                        reason: assessment.reason,
-                    });
+                        assessment.recommended_fiber.clone(),
+                    );
+
+                    self.pending_events
+                        .push(RamificationEvent::FiberReassignment {
+                            row,
+                            col,
+                            old_fiber,
+                            new_fiber: assessment.recommended_fiber,
+                            reason: assessment.reason,
+                        });
                 }
             }
 
             // Check if Ramification is needed.
-            if pattern.needs_ramification()
-                && chain_len >= ramification_threshold {
-                    let (threads, block_size) = spawn_params;
-                    root.ramification_active = true;
+            if pattern.needs_ramification() && chain_len >= ramification_threshold {
+                let (threads, block_size) = spawn_params;
+                root.ramification_active = true;
 
-                    self.pending_events.push(RamificationEvent::SpawnRecalcThreads {
+                self.pending_events
+                    .push(RamificationEvent::SpawnRecalcThreads {
                         root_row: row,
                         root_col: col,
                         chain_length: chain_len,
                         recommended_threads: threads,
                         recommended_block_size: block_size,
                     });
-                }
+            }
         }
 
         // Store formula.
@@ -569,13 +576,14 @@ impl SpreadsheetBridge {
         }
 
         let cell_count = values.len() as u32;
-        self.pending_events.push(RamificationEvent::BulkRegionUpdate {
-            start_row,
-            start_col,
-            end_row,
-            end_col,
-            cell_count,
-        });
+        self.pending_events
+            .push(RamificationEvent::BulkRegionUpdate {
+                start_row,
+                start_col,
+                end_row,
+                end_col,
+                cell_count,
+            });
 
         // Bulk updates may change patterns of all affected cells.
         for &(r, c, _) in values {
@@ -608,7 +616,9 @@ impl SpreadsheetBridge {
         for root in self.roots.values() {
             if root.is_hot {
                 let cutoff = now.saturating_sub(1000);
-                let recent = root.recent_access_times.iter()
+                let recent = root
+                    .recent_access_times
+                    .iter()
                     .filter(|&&t| t >= cutoff)
                     .count();
                 if recent <= 10 {
@@ -622,9 +632,8 @@ impl SpreadsheetBridge {
                 root.is_hot = false;
                 root.ramification_active = false;
             }
-            self.pending_events.push(RamificationEvent::CellCooledDown {
-                row: r, col: c,
-            });
+            self.pending_events
+                .push(RamificationEvent::CellCooledDown { row: r, col: c });
         }
 
         // Drain and return events.
@@ -642,7 +651,8 @@ impl SpreadsheetBridge {
         let key = cell_key(row, col);
 
         // Check dependency count.
-        let dep_count = self.dependency_graph
+        let dep_count = self
+            .dependency_graph
             .get(&key)
             .map(|d| d.len())
             .unwrap_or(0);
@@ -903,7 +913,10 @@ impl SpreadsheetBridge {
 
     /// Get all roots with active Ramification.
     pub fn ramified_roots(&self) -> Vec<&CellRoot> {
-        self.roots.values().filter(|r| r.ramification_active).collect()
+        self.roots
+            .values()
+            .filter(|r| r.ramification_active)
+            .collect()
     }
 
     /// Get all roots with formulas.
@@ -942,7 +955,11 @@ impl SpreadsheetBridge {
     pub fn stats(&self) -> BridgeStats {
         let formula_count = self.formulas.len();
         let hot_count = self.roots.values().filter(|r| r.is_hot).count();
-        let ramified_count = self.roots.values().filter(|r| r.ramification_active).count();
+        let ramified_count = self
+            .roots
+            .values()
+            .filter(|r| r.ramification_active)
+            .count();
         let total_deps: usize = self.dependency_graph.values().map(|d| d.len()).sum();
 
         // Fiber distribution.
@@ -954,7 +971,9 @@ impl SpreadsheetBridge {
         // Pattern distribution.
         let mut pattern_dist: HashMap<String, usize> = HashMap::new();
         for root in self.roots.values() {
-            *pattern_dist.entry(pattern_name(root.detected_pattern).to_string()).or_default() += 1;
+            *pattern_dist
+                .entry(pattern_name(root.detected_pattern).to_string())
+                .or_default() += 1;
         }
 
         BridgeStats {
@@ -983,8 +1002,7 @@ impl SpreadsheetBridge {
         };
         let json = serde_json::to_string_pretty(&report)
             .map_err(|e| format!("Serialization failed: {}", e))?;
-        std::fs::write(path, &json)
-            .map_err(|e| format!("Write failed: {}", e))?;
+        std::fs::write(path, &json).map_err(|e| format!("Write failed: {}", e))?;
         Ok(())
     }
 }
@@ -1082,7 +1100,7 @@ fn parse_formula_dependencies(formula: &str, max_rows: u32, max_cols: u32) -> Ve
                     // Check for range (e.g., A1:A100).
                     if i + 1 < len && chars[i] == ':' {
                         i += 1; // skip ':'
-                        // Parse end of range.
+                                // Parse end of range.
                         if i < len && chars[i].is_ascii_uppercase() {
                             let end_col_start = i;
                             while i < len && chars[i].is_ascii_uppercase() {
@@ -1268,7 +1286,10 @@ pub fn run_demo() {
     println!();
 
     let mut bridge = SpreadsheetBridge::new(16, 16);
-    println!("Created bridge for 16x16 spreadsheet grid ({} cells)", 16 * 16);
+    println!(
+        "Created bridge for 16x16 spreadsheet grid ({} cells)",
+        16 * 16
+    );
 
     // ── Phase 1: Simple cell edits ─────────────────────────
     println!("\n--- Phase 1: Cell Edits (Root Mapping) ---");
@@ -1284,7 +1305,11 @@ pub fn run_demo() {
         let root = bridge.get_root(r, c).unwrap();
         println!(
             "  Cell({},{}) = {:.0} -> Root '{}' (fiber={}, pattern={})",
-            r, c, v, root.root_id, root.current_fiber,
+            r,
+            c,
+            v,
+            root.root_id,
+            root.current_fiber,
             pattern_name(root.detected_pattern),
         );
     }
@@ -1329,8 +1354,10 @@ pub fn run_demo() {
         for c in 1..16u32 {
             let formula = format!(
                 "={}{}+{}{}",
-                col_index_to_letters(c), r, // cell above (r-1 in 0-based = r in 1-based)
-                col_index_to_letters(c.saturating_sub(1)), r + 1, // cell to the left
+                col_index_to_letters(c),
+                r, // cell above (r-1 in 0-based = r in 1-based)
+                col_index_to_letters(c.saturating_sub(1)),
+                r + 1, // cell to the left
             );
             bridge.register_formula(r, c, &formula);
         }
@@ -1342,7 +1369,8 @@ pub fn run_demo() {
     let chain_len = bridge.compute_dependency_chain_length(15, 15);
     println!(
         "  Cell(15,15) formula='=SUM(A1:P16)' -> deps={}, chain_len={}, pattern={}, fiber={}",
-        root.dependency_count, chain_len,
+        root.dependency_count,
+        chain_len,
         pattern_name(root.detected_pattern),
         root.current_fiber,
     );
@@ -1362,7 +1390,11 @@ pub fn run_demo() {
     for event in &events {
         match event {
             RamificationEvent::FiberReassignment {
-                row, col, old_fiber, new_fiber, reason,
+                row,
+                col,
+                old_fiber,
+                new_fiber,
+                reason,
             } => {
                 fiber_reassign_count += 1;
                 if fiber_reassign_count <= 5 {
@@ -1373,34 +1405,43 @@ pub fn run_demo() {
                 }
             }
             RamificationEvent::SpawnRecalcThreads {
-                root_row, root_col, chain_length,
-                recommended_threads, recommended_block_size,
+                root_row,
+                root_col,
+                chain_length,
+                recommended_threads,
+                recommended_block_size,
             } => {
                 spawn_count += 1;
                 if spawn_count <= 3 {
                     println!(
                         "  RAMIFY: Cell({},{}) chain={} -> spawn {} threads (block_size={})",
-                        root_row, root_col, chain_length,
-                        recommended_threads, recommended_block_size
+                        root_row,
+                        root_col,
+                        chain_length,
+                        recommended_threads,
+                        recommended_block_size
                     );
                 }
             }
-            RamificationEvent::FormulaHarvested {
-                ..
-            } => {
+            RamificationEvent::FormulaHarvested { .. } => {
                 harvest_count += 1;
             }
             _ => {}
         }
     }
     if fiber_reassign_count > 5 {
-        println!("  ... and {} more fiber reassignments", fiber_reassign_count - 5);
+        println!(
+            "  ... and {} more fiber reassignments",
+            fiber_reassign_count - 5
+        );
     }
     if spawn_count > 3 {
         println!("  ... and {} more Ramification spawns", spawn_count - 3);
     }
-    println!("  Total: {} harvests, {} fiber switches, {} ramifications",
-        harvest_count, fiber_reassign_count, spawn_count);
+    println!(
+        "  Total: {} harvests, {} fiber switches, {} ramifications",
+        harvest_count, fiber_reassign_count, spawn_count
+    );
 
     // ── Phase 5: Bulk update ──────────────────────────────
     println!("\n--- Phase 5: Bulk Region Update ---");
@@ -1415,7 +1456,10 @@ pub fn run_demo() {
     // ── Summary ───────────────────────────────────────────
     println!("\n--- Bridge Summary ---");
     let stats = bridge.stats();
-    println!("  Grid: {}x{} = {} cells", stats.rows, stats.cols, stats.total_cells);
+    println!(
+        "  Grid: {}x{} = {} cells",
+        stats.rows, stats.cols, stats.total_cells
+    );
     println!("  Formula cells: {}", stats.formula_cells);
     println!("  Hot cells: {}", stats.hot_cells);
     println!("  Ramified cells: {}", stats.ramified_cells);
@@ -1433,7 +1477,10 @@ pub fn show_status() {
     let bridge = SpreadsheetBridge::new(8, 8);
     let stats = bridge.stats();
     println!("Spreadsheet Bridge Status:");
-    println!("  Grid: {}x{} = {} cells", stats.rows, stats.cols, stats.total_cells);
+    println!(
+        "  Grid: {}x{} = {} cells",
+        stats.rows, stats.cols, stats.total_cells
+    );
     println!("  Formula cells: {}", stats.formula_cells);
     println!("  Hot cells: {}", stats.hot_cells);
     println!("  Ramified cells: {}", stats.ramified_cells);
@@ -1581,7 +1628,8 @@ mod tests {
     #[test]
     fn test_ramification_trigger() {
         let mut bridge = SpreadsheetBridge::with_config(
-            32, 32,
+            32,
+            32,
             BridgeConfig {
                 ramification_threshold: 4,
                 ..BridgeConfig::default()
@@ -1595,9 +1643,9 @@ mod tests {
 
         // Check if any ramification was triggered.
         let events = bridge.tick();
-        let has_spawn = events.iter().any(|e| {
-            matches!(e, RamificationEvent::SpawnRecalcThreads { .. })
-        });
+        let has_spawn = events
+            .iter()
+            .any(|e| matches!(e, RamificationEvent::SpawnRecalcThreads { .. }));
         // With threshold=4 and chain of 9, ramification should trigger.
         // (May or may not trigger depending on transitive chain evaluation.)
     }
@@ -1625,9 +1673,9 @@ mod tests {
         bridge.on_bulk_update(0, 0, 3, 3, &values);
 
         let events = bridge.tick();
-        let has_bulk = events.iter().any(|e| {
-            matches!(e, RamificationEvent::BulkRegionUpdate { .. })
-        });
+        let has_bulk = events
+            .iter()
+            .any(|e| matches!(e, RamificationEvent::BulkRegionUpdate { .. }));
         assert!(has_bulk);
     }
 
@@ -1649,9 +1697,18 @@ mod tests {
     #[test]
     fn test_pattern_recommended_fiber() {
         assert_eq!(DataPattern::Isolated.recommended_fiber(), "cell_update");
-        assert_eq!(DataPattern::FormulaChain.recommended_fiber(), "formula_eval");
-        assert_eq!(DataPattern::MassiveRecalc.recommended_fiber(), "formula_eval");
-        assert_eq!(DataPattern::BlockUpdate.recommended_fiber(), "batch_process");
+        assert_eq!(
+            DataPattern::FormulaChain.recommended_fiber(),
+            "formula_eval"
+        );
+        assert_eq!(
+            DataPattern::MassiveRecalc.recommended_fiber(),
+            "formula_eval"
+        );
+        assert_eq!(
+            DataPattern::BlockUpdate.recommended_fiber(),
+            "batch_process"
+        );
         assert_eq!(DataPattern::Random.recommended_fiber(), "crdt_merge");
     }
 
@@ -1716,8 +1773,14 @@ mod tests {
     #[test]
     fn test_fiber_efficiency_scores() {
         // Perfect match should be 1.0.
-        assert_eq!(compute_fiber_efficiency("cell_update", &DataPattern::Isolated), 1.0);
-        assert_eq!(compute_fiber_efficiency("formula_eval", &DataPattern::FormulaChain), 1.0);
+        assert_eq!(
+            compute_fiber_efficiency("cell_update", &DataPattern::Isolated),
+            1.0
+        );
+        assert_eq!(
+            compute_fiber_efficiency("formula_eval", &DataPattern::FormulaChain),
+            1.0
+        );
 
         // Mismatch should be < 1.0.
         let eff = compute_fiber_efficiency("cell_update", &DataPattern::MassiveRecalc);

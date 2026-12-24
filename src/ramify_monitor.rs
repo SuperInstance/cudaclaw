@@ -268,7 +268,8 @@ impl TreeBuilder {
             value: 4.0,
             unit: "variants".into(),
             health: 0.90,
-            detail: "Active PTX variants: Sequential(256), Strided(128), Random(64), HotSpot(32)".into(),
+            detail: "Active PTX variants: Sequential(256), Strided(128), Random(64), HotSpot(32)"
+                .into(),
             children: vec![
                 "roots_ptx_seq".into(),
                 "roots_ptx_strided".into(),
@@ -510,18 +511,29 @@ mod colors {
 pub fn render_terminal(snapshot: &TreeSnapshot) {
     let bar = "═".repeat(66);
     println!("\n{}╔{}╗{}", colors::BRIGHT_CYAN, bar, colors::RESET);
-    println!("{}║  {}cudaclaw Ramify Monitor — Ecosystem Tree Visualization{}       ║{}",
-        colors::BRIGHT_CYAN, colors::BOLD, colors::RESET, colors::RESET);
+    println!(
+        "{}║  {}cudaclaw Ramify Monitor — Ecosystem Tree Visualization{}       ║{}",
+        colors::BRIGHT_CYAN,
+        colors::BOLD,
+        colors::RESET,
+        colors::RESET
+    );
     println!("{}╚{}╝{}\n", colors::BRIGHT_CYAN, bar, colors::RESET);
 
     // ── Global Stats Bar ────────────────────────────────────
     render_global_stats(&snapshot.global_stats);
 
     // ── Canopy Layer ────────────────────────────────────────
-    println!("\n{}{}  CANOPY — Data Harvesting & Spreadsheet Results  {}",
-        colors::BG_GREEN, colors::BOLD, colors::RESET);
+    println!(
+        "\n{}{}  CANOPY — Data Harvesting & Spreadsheet Results  {}",
+        colors::BG_GREEN,
+        colors::BOLD,
+        colors::RESET
+    );
 
-    let canopy_nodes: Vec<&TreeNode> = snapshot.nodes.iter()
+    let canopy_nodes: Vec<&TreeNode> = snapshot
+        .nodes
+        .iter()
         .filter(|n| n.layer == TreeLayer::Canopy)
         .collect();
 
@@ -535,10 +547,16 @@ pub fn render_terminal(snapshot: &TreeSnapshot) {
     }
 
     // ── Roots Layer ─────────────────────────────────────────
-    println!("\n{}{}  ROOTS — PTX Branches & Hardware Throughput  {}",
-        colors::BG_YELLOW, colors::BOLD, colors::RESET);
+    println!(
+        "\n{}{}  ROOTS — PTX Branches & Hardware Throughput  {}",
+        colors::BG_YELLOW,
+        colors::BOLD,
+        colors::RESET
+    );
 
-    let roots_nodes: Vec<&TreeNode> = snapshot.nodes.iter()
+    let roots_nodes: Vec<&TreeNode> = snapshot
+        .nodes
+        .iter()
         .filter(|n| n.layer == TreeLayer::Roots)
         .collect();
 
@@ -557,8 +575,12 @@ pub fn render_terminal(snapshot: &TreeSnapshot) {
     }
 
     // ── Micro-Organisms Layer ───────────────────────────────
-    println!("\n{}{}  MICRO-ORGANISMS — Agents & Resource Exhaust  {}",
-        colors::BG_RED, colors::BOLD, colors::RESET);
+    println!(
+        "\n{}{}  MICRO-ORGANISMS — Agents & Resource Exhaust  {}",
+        colors::BG_RED,
+        colors::BOLD,
+        colors::RESET
+    );
 
     if let Some(root) = snapshot.nodes.iter().find(|n| n.id == "micro_root") {
         render_node(root, 0, &snapshot.nodes);
@@ -571,7 +593,11 @@ pub fn render_terminal(snapshot: &TreeSnapshot) {
 
     // ── Data Flow Edges ─────────────────────────────────────
     if !snapshot.edges.is_empty() {
-        println!("\n{}  DATA FLOW & IMPACT CONNECTIONS{}", colors::DIM, colors::RESET);
+        println!(
+            "\n{}  DATA FLOW & IMPACT CONNECTIONS{}",
+            colors::DIM,
+            colors::RESET
+        );
         for edge in &snapshot.edges {
             let color = if edge.weight > 100_000.0 {
                 colors::BRIGHT_GREEN
@@ -580,12 +606,23 @@ pub fn render_terminal(snapshot: &TreeSnapshot) {
             } else {
                 colors::DIM
             };
-            println!("  {}  {} ──({:.0} {})──> {}{}",
-                color, edge.from, edge.weight, edge.label, edge.to, colors::RESET);
+            println!(
+                "  {}  {} ──({:.0} {})──> {}{}",
+                color,
+                edge.from,
+                edge.weight,
+                edge.label,
+                edge.to,
+                colors::RESET
+            );
         }
     }
 
-    println!("\n{}─────────────────────────────────────────────────────────────{}", colors::DIM, colors::RESET);
+    println!(
+        "\n{}─────────────────────────────────────────────────────────────{}",
+        colors::DIM,
+        colors::RESET
+    );
 }
 
 fn render_global_stats(stats: &GlobalStats) {
@@ -595,31 +632,58 @@ fn render_global_stats(stats: &GlobalStats) {
         format!("{}OK{}", colors::BRIGHT_GREEN, colors::RESET)
     };
 
-    let temp_str = stats.gpu_temp_celsius
+    let temp_str = stats
+        .gpu_temp_celsius
         .map(|t| format!("{}C", t))
         .unwrap_or_else(|| "N/A".into());
 
-    let util_str = stats.gpu_utilization_pct
+    let util_str = stats
+        .gpu_utilization_pct
         .map(|u| format!("{}%", u))
         .unwrap_or_else(|| "N/A".into());
 
     println!("{}Global Statistics:{}", colors::BOLD, colors::RESET);
-    println!("  Throughput: {}{:.2}M ops/s{}  P99: {}{:.2} us{}  Commands: {}{}{}",
-        colors::BRIGHT_GREEN, stats.throughput_ops / 1_000_000.0, colors::RESET,
-        colors::BRIGHT_CYAN, stats.p99_latency_us, colors::RESET,
-        colors::WHITE, format_count(stats.total_commands), colors::RESET);
-    println!("  PTX Branches: {}{}{}  Bridges: {}{}{}  Agents: {}{}{}  Critical SMs: {}{}{}",
-        colors::YELLOW, stats.active_ptx_branches, colors::RESET,
-        colors::MAGENTA, stats.active_bridges, colors::RESET,
-        colors::BLUE, stats.total_agents, colors::RESET,
-        if stats.critical_sms > 0 { colors::BRIGHT_RED } else { colors::GREEN },
-        stats.critical_sms, colors::RESET);
-    println!("  GPU: {} | Temp: {} | Util: {} | Nutrient: {}{:.0}%{} | Uptime: {:.1}s",
-        throttle_indicator, temp_str, util_str,
+    println!(
+        "  Throughput: {}{:.2}M ops/s{}  P99: {}{:.2} us{}  Commands: {}{}{}",
+        colors::BRIGHT_GREEN,
+        stats.throughput_ops / 1_000_000.0,
+        colors::RESET,
+        colors::BRIGHT_CYAN,
+        stats.p99_latency_us,
+        colors::RESET,
+        colors::WHITE,
+        format_count(stats.total_commands),
+        colors::RESET
+    );
+    println!(
+        "  PTX Branches: {}{}{}  Bridges: {}{}{}  Agents: {}{}{}  Critical SMs: {}{}{}",
+        colors::YELLOW,
+        stats.active_ptx_branches,
+        colors::RESET,
+        colors::MAGENTA,
+        stats.active_bridges,
+        colors::RESET,
+        colors::BLUE,
+        stats.total_agents,
+        colors::RESET,
+        if stats.critical_sms > 0 {
+            colors::BRIGHT_RED
+        } else {
+            colors::GREEN
+        },
+        stats.critical_sms,
+        colors::RESET
+    );
+    println!(
+        "  GPU: {} | Temp: {} | Util: {} | Nutrient: {}{:.0}%{} | Uptime: {:.1}s",
+        throttle_indicator,
+        temp_str,
+        util_str,
         nutrient_color(stats.avg_nutrient_score),
         stats.avg_nutrient_score * 100.0,
         colors::RESET,
-        stats.uptime_secs);
+        stats.uptime_secs
+    );
 }
 
 fn render_node(node: &TreeNode, depth: usize, _all_nodes: &[TreeNode]) {
@@ -628,16 +692,30 @@ fn render_node(node: &TreeNode, depth: usize, _all_nodes: &[TreeNode]) {
     let health_bar = health_bar_str(node.health);
     let color = layer_color(node.layer);
 
-    println!("{}{}{} {}{}{} ({}{:.1} {}{}){} {}",
-        indent, color, branch,
-        colors::BOLD, node.label, colors::RESET,
-        colors::WHITE, node.value, node.unit, colors::RESET,
+    println!(
+        "{}{}{} {}{}{} ({}{:.1} {}{}){} {}",
+        indent,
+        color,
+        branch,
+        colors::BOLD,
+        node.label,
         colors::RESET,
-        health_bar);
+        colors::WHITE,
+        node.value,
+        node.unit,
+        colors::RESET,
+        colors::RESET,
+        health_bar
+    );
 
     if !node.detail.is_empty() {
-        println!("{}    {}{}{}",
-            indent, colors::DIM, node.detail, colors::RESET);
+        println!(
+            "{}    {}{}{}",
+            indent,
+            colors::DIM,
+            node.detail,
+            colors::RESET
+        );
     }
 }
 
@@ -651,16 +729,28 @@ fn render_agent_node(node: &TreeNode) {
         format!("{} +", colors::GREEN)
     };
 
-    println!("  {}├──{} {}{}{} [{:.1} {}] {} {}{}",
-        colors::MAGENTA, colors::RESET,
-        colors::BOLD, node.label, colors::RESET,
-        node.value, node.unit,
+    println!(
+        "  {}├──{} {}{}{} [{:.1} {}] {} {}{}",
+        colors::MAGENTA,
+        colors::RESET,
+        colors::BOLD,
+        node.label,
+        colors::RESET,
+        node.value,
+        node.unit,
         health_bar,
-        status_icon, colors::RESET);
+        status_icon,
+        colors::RESET
+    );
 
     if !node.detail.is_empty() {
-        println!("  {}    {}{}{}",
-            colors::DIM, colors::DIM, node.detail, colors::RESET);
+        println!(
+            "  {}    {}{}{}",
+            colors::DIM,
+            colors::DIM,
+            node.detail,
+            colors::RESET
+        );
     }
 }
 
@@ -674,17 +764,23 @@ fn health_bar_str(health: f64) -> String {
     } else {
         colors::BRIGHT_RED
     };
-    format!("{}[{}{}]{}",
+    format!(
+        "{}[{}{}]{}",
         color,
         "#".repeat(filled),
         ".".repeat(empty),
-        colors::RESET)
+        colors::RESET
+    )
 }
 
 fn nutrient_color(score: f64) -> &'static str {
-    if score >= 0.7 { colors::BRIGHT_GREEN }
-    else if score >= 0.4 { colors::YELLOW }
-    else { colors::BRIGHT_RED }
+    if score >= 0.7 {
+        colors::BRIGHT_GREEN
+    } else if score >= 0.4 {
+        colors::YELLOW
+    } else {
+        colors::BRIGHT_RED
+    }
 }
 
 fn layer_color(layer: TreeLayer) -> &'static str {
@@ -713,10 +809,10 @@ fn format_count(n: u64) -> String {
 
 /// Generate a self-contained HTML dashboard from a TreeSnapshot.
 pub fn generate_html_dashboard(snapshot: &TreeSnapshot) -> String {
-    let json_data = serde_json::to_string_pretty(snapshot)
-        .unwrap_or_else(|_| "{}".to_string());
+    let json_data = serde_json::to_string_pretty(snapshot).unwrap_or_else(|_| "{}".to_string());
 
-    format!(r##"<!DOCTYPE html>
+    format!(
+        r##"<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -998,7 +1094,8 @@ renderEdges();
 document.getElementById('gen-time').textContent = new Date(DATA.timestamp * 1000).toLocaleString();
 </script>
 </body>
-</html>"##)
+</html>"##
+    )
 }
 
 // ============================================================
@@ -1007,8 +1104,7 @@ document.getElementById('gen-time').textContent = new Date(DATA.timestamp * 1000
 
 /// Export a TreeSnapshot as pretty-printed JSON.
 pub fn export_json(snapshot: &TreeSnapshot) -> String {
-    serde_json::to_string_pretty(snapshot)
-        .unwrap_or_else(|_| "{}".to_string())
+    serde_json::to_string_pretty(snapshot).unwrap_or_else(|_| "{}".to_string())
 }
 
 // ============================================================
@@ -1101,8 +1197,11 @@ pub fn run_demo() {
     let snapshot = TreeBuilder::build_demo();
     render_terminal(&snapshot);
 
-    println!("\n{}Demo complete.{} Use --html <file> to generate an HTML file.",
-        colors::BOLD, colors::RESET);
+    println!(
+        "\n{}Demo complete.{} Use --html <file> to generate an HTML file.",
+        colors::BOLD,
+        colors::RESET
+    );
 }
 
 /// Run the HTML dashboard generation.
@@ -1119,7 +1218,11 @@ pub fn run_json_export(path: &str) {
     let snapshot = TreeBuilder::build_demo();
     let json = export_json(&snapshot);
     std::fs::write(path, &json).expect("Failed to write JSON snapshot");
-    println!("Ramify Monitor JSON snapshot written to: {} ({} bytes)", path, json.len());
+    println!(
+        "Ramify Monitor JSON snapshot written to: {} ({} bytes)",
+        path,
+        json.len()
+    );
 }
 
 // ============================================================
@@ -1143,7 +1246,10 @@ mod tests {
         let snapshot = TreeBuilder::build_demo();
         let has_canopy = snapshot.nodes.iter().any(|n| n.layer == TreeLayer::Canopy);
         let has_roots = snapshot.nodes.iter().any(|n| n.layer == TreeLayer::Roots);
-        let has_micro = snapshot.nodes.iter().any(|n| n.layer == TreeLayer::MicroOrganism);
+        let has_micro = snapshot
+            .nodes
+            .iter()
+            .any(|n| n.layer == TreeLayer::MicroOrganism);
         assert!(has_canopy, "Missing Canopy layer");
         assert!(has_roots, "Missing Roots layer");
         assert!(has_micro, "Missing MicroOrganism layer");
@@ -1152,7 +1258,9 @@ mod tests {
     #[test]
     fn test_canopy_nodes() {
         let snapshot = TreeBuilder::build_demo();
-        let canopy: Vec<_> = snapshot.nodes.iter()
+        let canopy: Vec<_> = snapshot
+            .nodes
+            .iter()
             .filter(|n| n.layer == TreeLayer::Canopy)
             .collect();
         assert!(canopy.len() >= 4, "Canopy should have root + 3 children");
@@ -1165,10 +1273,15 @@ mod tests {
     #[test]
     fn test_roots_nodes() {
         let snapshot = TreeBuilder::build_demo();
-        let roots: Vec<_> = snapshot.nodes.iter()
+        let roots: Vec<_> = snapshot
+            .nodes
+            .iter()
             .filter(|n| n.layer == TreeLayer::Roots)
             .collect();
-        assert!(roots.len() >= 5, "Roots should have root + children + grandchildren");
+        assert!(
+            roots.len() >= 5,
+            "Roots should have root + children + grandchildren"
+        );
 
         let ptx = roots.iter().find(|n| n.id == "roots_ptx").unwrap();
         assert_eq!(ptx.label, "PTX Branches");
@@ -1177,7 +1290,9 @@ mod tests {
     #[test]
     fn test_micro_organism_nodes() {
         let snapshot = TreeBuilder::build_demo();
-        let micro: Vec<_> = snapshot.nodes.iter()
+        let micro: Vec<_> = snapshot
+            .nodes
+            .iter()
             .filter(|n| n.layer == TreeLayer::MicroOrganism)
             .collect();
         assert!(micro.len() >= 4, "MicroOrganism should have root + agents");
@@ -1191,10 +1306,16 @@ mod tests {
         let snapshot = TreeBuilder::build_demo();
         let node_ids: Vec<&str> = snapshot.nodes.iter().map(|n| n.id.as_str()).collect();
         for edge in &snapshot.edges {
-            assert!(node_ids.contains(&edge.from.as_str()),
-                "Edge from '{}' references non-existent node", edge.from);
-            assert!(node_ids.contains(&edge.to.as_str()),
-                "Edge to '{}' references non-existent node", edge.to);
+            assert!(
+                node_ids.contains(&edge.from.as_str()),
+                "Edge from '{}' references non-existent node",
+                edge.from
+            );
+            assert!(
+                node_ids.contains(&edge.to.as_str()),
+                "Edge to '{}' references non-existent node",
+                edge.to
+            );
         }
     }
 
@@ -1212,8 +1333,12 @@ mod tests {
     fn test_health_values_in_range() {
         let snapshot = TreeBuilder::build_demo();
         for node in &snapshot.nodes {
-            assert!(node.health >= 0.0 && node.health <= 1.0,
-                "Node '{}' has health {} outside [0,1]", node.id, node.health);
+            assert!(
+                node.health >= 0.0 && node.health <= 1.0,
+                "Node '{}' has health {} outside [0,1]",
+                node.id,
+                node.health
+            );
         }
     }
 
@@ -1265,7 +1390,10 @@ mod tests {
     #[test]
     fn test_cli_parsing() {
         let args: Vec<String> = vec!["--demo".into()];
-        assert!(matches!(parse_monitor_args(&args), Some(MonitorCliAction::Demo)));
+        assert!(matches!(
+            parse_monitor_args(&args),
+            Some(MonitorCliAction::Demo)
+        ));
 
         let args: Vec<String> = vec!["--html".into(), "out.html".into()];
         match parse_monitor_args(&args) {
@@ -1286,6 +1414,9 @@ mod tests {
     #[test]
     fn test_empty_args_defaults_to_demo() {
         let args: Vec<String> = vec![];
-        assert!(matches!(parse_monitor_args(&args), Some(MonitorCliAction::Demo)));
+        assert!(matches!(
+            parse_monitor_args(&args),
+            Some(MonitorCliAction::Demo)
+        ));
     }
 }

@@ -16,8 +16,8 @@
 //
 // ============================================================
 
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use crate::cuda_claw::{Command, CommandQueueHost, QueueStatus};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 // ============================================================
 // Atomic Operations for Lock-Free Queue
@@ -45,14 +45,12 @@ use crate::cuda_claw::{Command, CommandQueueHost, QueueStatus};
 /// * `true` - CAS succeeded, value was updated to desired
 /// * `false` - CAS failed, value was not expected
 #[inline]
-unsafe fn atomic_compare_exchange_u32(
-    ptr: *const u32,
-    expected: u32,
-    desired: u32,
-) -> bool {
+unsafe fn atomic_compare_exchange_u32(ptr: *const u32, expected: u32, desired: u32) -> bool {
     // Convert to AtomicU32 for atomic operations
     let atomic = &*(ptr as *const AtomicU32);
-    atomic.compare_exchange_weak(expected, desired, Ordering::SeqCst, Ordering::Relaxed).is_ok()
+    atomic
+        .compare_exchange_weak(expected, desired, Ordering::SeqCst, Ordering::Relaxed)
+        .is_ok()
 }
 
 /// Atomic fetch-and-add for uint64_t
@@ -84,9 +82,9 @@ pub const QUEUE_SIZE: u32 = 1024;
 /// Queue states for synchronization
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum LockFreeQueueState {
-    Empty,       // No commands available
-    Partial,     // Some commands available
-    Full,        // No space for new commands
+    Empty,   // No commands available
+    Partial, // Some commands available
+    Full,    // No space for new commands
 }
 
 /// Lock-Free Command Queue wrapper
@@ -153,7 +151,7 @@ impl LockFreeCommandQueue {
             // In circular buffer: if (head + 1) % SIZE == tail, then full
             let next_head = (head + 1) % QUEUE_SIZE;
             if next_head == tail {
-                return false;  // Queue is full
+                return false; // Queue is full
             }
 
             // Calculate actual index in circular buffer
@@ -223,7 +221,7 @@ impl LockFreeCommandQueue {
             if Self::push_command(queue, *cmd) {
                 pushed += 1;
             } else {
-                break;  // Queue is full
+                break; // Queue is full
             }
         }
 
@@ -271,7 +269,7 @@ impl LockFreeCommandQueue {
             }
 
             if max_spins > 0 && spins >= max_spins {
-                return false;  // Timeout
+                return false; // Timeout
             }
 
             spins += 1;
@@ -425,9 +423,13 @@ impl LockFreeCommandQueue {
         println!("    Commands Pushed: {}", pushed);
         println!("    Commands Popped: {}", popped);
         println!("    Commands Processed: {}", processed);
-        println!("  Efficiency: {:.1}%",
-            if pushed > 0 { (processed as f64 / pushed as f64) * 100.0 }
-            else { 0.0 }
+        println!(
+            "  Efficiency: {:.1}%",
+            if pushed > 0 {
+                (processed as f64 / pushed as f64) * 100.0
+            } else {
+                0.0
+            }
         );
         println!("========================================");
     }

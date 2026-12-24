@@ -37,20 +37,15 @@
 // ============================================================
 
 pub mod dna;
-pub mod validator;
 pub mod geometric_twin;
-
+pub mod validator;
 
 pub use dna::{
-    ConstraintDna, ConstraintDnaVersion, SuperConstraint, ConstraintCategory,
-    ConstraintSeverity, ConstraintValue,
+    ConstraintCategory, ConstraintDna, ConstraintDnaVersion, ConstraintSeverity, ConstraintValue,
+    SuperConstraint,
 };
-pub use validator::{
-    ConstraintValidator, ConstraintVerdict, VerdictKind, OperationContext,
-};
-pub use geometric_twin::{
-    GeometricTwinMap, TwinNode, TwinBinding, TwinTopology,
-};
+pub use geometric_twin::{GeometricTwinMap, TwinBinding, TwinNode, TwinTopology};
+pub use validator::{ConstraintValidator, ConstraintVerdict, OperationContext, VerdictKind};
 
 // ============================================================
 // CLI Integration
@@ -237,7 +232,10 @@ pub fn validate_dna() {
     let dna = ConstraintDna::default_system_dna();
     let issues = dna.self_validate();
     if issues.is_empty() {
-        println!("DNA is internally consistent. {} constraints validated.", dna.constraints.len());
+        println!(
+            "DNA is internally consistent. {} constraints validated.",
+            dna.constraints.len()
+        );
     } else {
         println!("DNA validation found {} issues:", issues.len());
         for issue in &issues {

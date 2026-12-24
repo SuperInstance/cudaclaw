@@ -40,9 +40,9 @@ const BUFFER_SIZE: usize = 1024;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[allow(dead_code)]
 enum QueueStatus {
-    StatusIdle  = 0,
+    StatusIdle = 0,
     StatusReady = 1,
-    StatusDone  = 2,
+    StatusDone = 2,
     StatusError = 3,
 }
 
@@ -50,15 +50,15 @@ enum QueueStatus {
 #[repr(C, packed(4))]
 #[derive(Debug, Clone, Copy)]
 struct Command {
-    cmd_type:    u32,
-    id:          u32,
-    timestamp:   u64,
-    data_a:      f32,
-    data_b:      f32,
-    result:      f32,
-    batch_data:  u64,
+    cmd_type: u32,
+    id: u32,
+    timestamp: u64,
+    data_a: f32,
+    data_b: f32,
+    result: f32,
+    batch_data: u64,
     batch_count: u32,
-    _padding:    u32,
+    _padding: u32,
     result_code: u32,
 }
 
@@ -69,15 +69,15 @@ const _: [(); std::mem::size_of::<Command>()] = [(); 48];
 /// binary layout used for CUDA unified memory.
 #[repr(C, packed(8))]
 struct CommandQueueHost {
-    buffer:              [Command; BUFFER_SIZE],  // offset 0,     48,992 bytes
-    status:              u32,                     // offset 48,992, 4 bytes
-    head:                u32,                     // offset 48,996, 4 bytes
-    tail:                u32,                     // offset 49,000, 4 bytes
-    is_running:          bool,                    // offset 49,004, 1 byte
-    _padding:            [u8; 3],                 // offset 49,005, 3 bytes
-    commands_sent:       u64,                     // offset 49,008, 8 bytes
-    commands_processed:  u64,                     // offset 49,016, 8 bytes
-    _stats_padding:      [u8; 8],                 // offset 49,024, 8 bytes
+    buffer: [Command; BUFFER_SIZE], // offset 0,     48,992 bytes
+    status: u32,                    // offset 48,992, 4 bytes
+    head: u32,                      // offset 48,996, 4 bytes
+    tail: u32,                      // offset 49,000, 4 bytes
+    is_running: bool,               // offset 49,004, 1 byte
+    _padding: [u8; 3],              // offset 49,005, 3 bytes
+    commands_sent: u64,             // offset 49,008, 8 bytes
+    commands_processed: u64,        // offset 49,016, 8 bytes
+    _stats_padding: [u8; 8],        // offset 49,024, 8 bytes
 }
 
 const _: [(); std::mem::size_of::<CommandQueueHost>()] = [(); 49192];
@@ -102,8 +102,7 @@ fn push_command(queue: &mut CommandQueueHost, cmd: Command) -> bool {
             .compare_exchange_weak(head, next_head, Ordering::SeqCst, Ordering::Relaxed)
             .is_ok()
         {
-            let pushed_atomic =
-                &*((std::ptr::addr_of!(queue.commands_sent)) as *const AtomicU64);
+            let pushed_atomic = &*((std::ptr::addr_of!(queue.commands_sent)) as *const AtomicU64);
             pushed_atomic.fetch_add(1, Ordering::SeqCst);
             if queue.status == QueueStatus::StatusIdle as u32 {
                 queue.status = QueueStatus::StatusReady as u32;
@@ -164,10 +163,10 @@ pub fn analyze_latencies(sorted_ns: &[u64]) -> LatencyResult {
     let sum: u64 = sorted_ns.iter().sum();
     let mean_ns = sum / n as u64;
 
-    let p50_ns  = sorted_ns[n / 2];
-    let p90_ns  = sorted_ns[(n * 90) / 100];
-    let p95_ns  = sorted_ns[(n * 95) / 100];
-    let p99_ns  = sorted_ns[(n * 99) / 100];
+    let p50_ns = sorted_ns[n / 2];
+    let p90_ns = sorted_ns[(n * 90) / 100];
+    let p95_ns = sorted_ns[(n * 95) / 100];
+    let p99_ns = sorted_ns[(n * 99) / 100];
     let p999_ns = sorted_ns[(n * 999) / 1000];
 
     let variance: f64 = sorted_ns
@@ -191,32 +190,45 @@ pub fn analyze_latencies(sorted_ns: &[u64]) -> LatencyResult {
         p95_ns,
         p99_ns,
         p999_ns,
-        min_us:  min_ns  as f64 / 1_000.0,
-        max_us:  max_ns  as f64 / 1_000.0,
+        min_us: min_ns as f64 / 1_000.0,
+        max_us: max_ns as f64 / 1_000.0,
         mean_us: mean_ns as f64 / 1_000.0,
-        p50_us:  p50_ns  as f64 / 1_000.0,
-        p90_us:  p90_ns  as f64 / 1_000.0,
-        p95_us:  p95_ns  as f64 / 1_000.0,
-        p99_us:  p99_ns  as f64 / 1_000.0,
+        p50_us: p50_ns as f64 / 1_000.0,
+        p90_us: p90_ns as f64 / 1_000.0,
+        p95_us: p95_ns as f64 / 1_000.0,
+        p99_us: p99_ns as f64 / 1_000.0,
         p999_us: p999_ns as f64 / 1_000.0,
     }
 }
 
 fn print_latency_table(label: &str, r: &LatencyResult) {
-    println!("\n=== {} Latency Statistics ({} samples) ===", label, r.samples);
+    println!(
+        "\n=== {} Latency Statistics ({} samples) ===",
+        label, r.samples
+    );
     println!("┌──────────────────────────────────────────────┐");
     println!("│  Metric    │   Nanoseconds    │ Microseconds  │");
     println!("├──────────────────────────────────────────────┤");
-    println!("│  Min       │  {:>14}  │  {:>11.3}  │", r.min_ns,  r.min_us);
-    println!("│  Max       │  {:>14}  │  {:>11.3}  │", r.max_ns,  r.max_us);
-    println!("│  Mean      │  {:>14}  │  {:>11.3}  │", r.mean_ns, r.mean_us);
-    println!("│  Std Dev   │  {:>14.0}  │  {:>11.3}  │", r.std_dev_ns, r.std_dev_ns / 1_000.0);
+    println!("│  Min       │  {:>14}  │  {:>11.3}  │", r.min_ns, r.min_us);
+    println!("│  Max       │  {:>14}  │  {:>11.3}  │", r.max_ns, r.max_us);
+    println!(
+        "│  Mean      │  {:>14}  │  {:>11.3}  │",
+        r.mean_ns, r.mean_us
+    );
+    println!(
+        "│  Std Dev   │  {:>14.0}  │  {:>11.3}  │",
+        r.std_dev_ns,
+        r.std_dev_ns / 1_000.0
+    );
     println!("├──────────────────────────────────────────────┤");
-    println!("│  P50       │  {:>14}  │  {:>11.3}  │", r.p50_ns,  r.p50_us);
-    println!("│  P90       │  {:>14}  │  {:>11.3}  │", r.p90_ns,  r.p90_us);
-    println!("│  P95       │  {:>14}  │  {:>11.3}  │", r.p95_ns,  r.p95_us);
-    println!("│  P99       │  {:>14}  │  {:>11.3}  │", r.p99_ns,  r.p99_us);
-    println!("│  P99.9     │  {:>14}  │  {:>11.3}  │", r.p999_ns, r.p999_us);
+    println!("│  P50       │  {:>14}  │  {:>11.3}  │", r.p50_ns, r.p50_us);
+    println!("│  P90       │  {:>14}  │  {:>11.3}  │", r.p90_ns, r.p90_us);
+    println!("│  P95       │  {:>14}  │  {:>11.3}  │", r.p95_ns, r.p95_us);
+    println!("│  P99       │  {:>14}  │  {:>11.3}  │", r.p99_ns, r.p99_us);
+    println!(
+        "│  P99.9     │  {:>14}  │  {:>11.3}  │",
+        r.p999_ns, r.p999_us
+    );
     println!("└──────────────────────────────────────────────┘");
 }
 
@@ -261,7 +273,11 @@ impl GpuSnapshot {
             self.temperature_celsius,
             self.gpu_utilization_pct,
             self.power_draw_watts,
-            if self.is_throttled() { " [THROTTLED]" } else { "" }
+            if self.is_throttled() {
+                " [THROTTLED]"
+            } else {
+                ""
+            }
         )
     }
 }
@@ -318,10 +334,7 @@ fn test_p99_cell_edit_latency_1m() {
             let elapsed = bench_loop_start.elapsed().as_secs_f64();
             let snap = GpuSnapshot::simulated(elapsed);
             let pct = (i * 100) / TOTAL_EDITS;
-            println!(
-                "  [{:>3}%] edit {:>9} | GPU: {}",
-                pct, i, snap.summary()
-            );
+            println!("  [{:>3}%] edit {:>9} | GPU: {}", pct, i, snap.summary());
             if snap.is_throttled() {
                 println!("  WARNING: GPU throttling detected at edit {}!", i);
             }
@@ -363,9 +376,15 @@ fn test_p99_cell_edit_latency_1m() {
     print_latency_table("CommandQueue Push (1M Cell Edits)", &stats);
 
     let throughput = push_latencies_ns.len() as f64 / total_elapsed_secs;
-    println!("\nThroughput : {:.2} million edits/sec", throughput / 1_000_000.0);
+    println!(
+        "\nThroughput : {:.2} million edits/sec",
+        throughput / 1_000_000.0
+    );
     println!("Total time : {:.3} seconds", total_elapsed_secs);
-    println!("Failed     : {} pushes (queue-full, drained by simulated consumer)", failed_pushes);
+    println!(
+        "Failed     : {} pushes (queue-full, drained by simulated consumer)",
+        failed_pushes
+    );
 
     // --------------------------------------------------------
     // 5. GPU summary
@@ -374,7 +393,11 @@ fn test_p99_cell_edit_latency_1m() {
     let throttling_detected = throttle_events > 0;
     println!("\n=== GPU Metrics Summary ===");
     println!("  Snapshots collected : {}", gpu_snapshots.len());
-    println!("  Throttle events     : {} / {}", throttle_events, gpu_snapshots.len());
+    println!(
+        "  Throttle events     : {} / {}",
+        throttle_events,
+        gpu_snapshots.len()
+    );
     if throttling_detected {
         println!("  WARNING: Thermal throttling detected! Hot-polling may be stressing the GPU.");
     } else {
@@ -451,32 +474,34 @@ fn test_p99_cell_edit_latency_1m() {
         "notes": notes,
     });
 
-    let report_str = serde_json::to_string_pretty(&report)
-        .expect("Failed to serialize latency report");
+    let report_str =
+        serde_json::to_string_pretty(&report).expect("Failed to serialize latency report");
 
     // Write to project root (relative to cargo test working directory)
     let report_path = "latency_report.json";
-    std::fs::write(report_path, &report_str)
-        .expect("Failed to write latency_report.json");
+    std::fs::write(report_path, &report_str).expect("Failed to write latency_report.json");
 
     println!("\nlatency_report.json written ({} bytes)", report_str.len());
     println!("\n{}", "=".repeat(64));
-    println!("  P99 push latency : {:.3} µs ({} ns)", stats.p99_us, stats.p99_ns);
-    println!("  Throughput       : {:.2}M edits/sec", throughput / 1_000_000.0);
-    println!("  GPU throttling   : {}", if throttling_detected { "YES" } else { "NO" });
+    println!(
+        "  P99 push latency : {:.3} µs ({} ns)",
+        stats.p99_us, stats.p99_ns
+    );
+    println!(
+        "  Throughput       : {:.2}M edits/sec",
+        throughput / 1_000_000.0
+    );
+    println!(
+        "  GPU throttling   : {}",
+        if throttling_detected { "YES" } else { "NO" }
+    );
     println!("{}\n", "=".repeat(64));
 
     // --------------------------------------------------------
     // 7. Assertions
     // --------------------------------------------------------
-    assert!(
-        stats.samples > 0,
-        "No latency samples collected"
-    );
-    assert!(
-        stats.p99_ns > 0,
-        "P99 latency should be > 0 ns"
-    );
+    assert!(stats.samples > 0, "No latency samples collected");
+    assert!(stats.p99_ns > 0, "P99 latency should be > 0 ns");
     // Sanity: P99 should be less than 100ms (100,000,000 ns) on any reasonable machine
     assert!(
         stats.p99_ns < 100_000_000,
@@ -536,10 +561,17 @@ fn test_cell_edit_latency_smoke() {
     latencies_ns.sort_unstable();
     let stats = analyze_latencies(&latencies_ns);
 
-    println!("\n[Smoke] P99 push latency: {} ns ({:.3} µs)", stats.p99_ns, stats.p99_us);
+    println!(
+        "\n[Smoke] P99 push latency: {} ns ({:.3} µs)",
+        stats.p99_ns, stats.p99_us
+    );
 
     assert!(stats.samples > 0);
-    assert!(stats.p99_ns < 100_000_000, "P99 {} ns > 100ms sanity threshold", stats.p99_ns);
+    assert!(
+        stats.p99_ns < 100_000_000,
+        "P99 {} ns > 100ms sanity threshold",
+        stats.p99_ns
+    );
 }
 
 // ============================================================

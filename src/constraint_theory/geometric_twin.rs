@@ -257,16 +257,23 @@ impl GeometricTwinMap {
             node.inherit_constraint(constraint_id.clone());
         }
         for binding in &mut self.bindings {
-            if binding.cell_row == row && binding.cell_col == col
-                && !binding.inherited_constraint_ids.contains(&constraint_id) {
-                    binding.inherited_constraint_ids.push(constraint_id.clone());
-                }
+            if binding.cell_row == row
+                && binding.cell_col == col
+                && !binding.inherited_constraint_ids.contains(&constraint_id)
+            {
+                binding.inherited_constraint_ids.push(constraint_id.clone());
+            }
         }
     }
 
     /// Get the topology summary.
     pub fn topology(&self) -> TwinTopology {
-        let max_degree = self.nodes.values().map(|n| n.neighbors.len()).max().unwrap_or(0);
+        let max_degree = self
+            .nodes
+            .values()
+            .map(|n| n.neighbors.len())
+            .max()
+            .unwrap_or(0);
         let total_edges: usize = self.nodes.values().map(|n| n.neighbors.len()).sum();
         let avg_degree = if self.nodes.is_empty() {
             0.0
@@ -383,7 +390,11 @@ mod tests {
         map.build_default_topology();
 
         map.set_sm_affinity(0, 0, 5);
-        let binding = map.bindings().iter().find(|b| b.cell_row == 0 && b.cell_col == 0).unwrap();
+        let binding = map
+            .bindings()
+            .iter()
+            .find(|b| b.cell_row == 0 && b.cell_col == 0)
+            .unwrap();
         assert_eq!(binding.sm_affinity, Some(5));
     }
 
@@ -415,7 +426,9 @@ mod tests {
 
         map.add_constraint_to_cell(0, 0, "custom.my_constraint".into());
         let node = map.get_node(0, 0).unwrap();
-        assert!(node.inherited_constraint_ids.contains(&"custom.my_constraint".to_string()));
+        assert!(node
+            .inherited_constraint_ids
+            .contains(&"custom.my_constraint".to_string()));
     }
 
     #[test]

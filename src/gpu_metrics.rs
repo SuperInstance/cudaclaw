@@ -113,10 +113,7 @@ impl GpuMetricsSnapshot {
         } else {
             ""
         };
-        format!(
-            "T={} Util={} Power={}{}",
-            temp, util, power, throttle
-        )
+        format!("T={} Util={} Power={}{}", temp, util, power, throttle)
     }
 }
 
@@ -138,7 +135,10 @@ impl GpuMetricsCollector {
     pub fn new(gpu_index: u32) -> Self {
         let nvml_available = Self::probe_nvml();
         if nvml_available {
-            println!("[GpuMetrics] NVML initialized successfully (GPU {})", gpu_index);
+            println!(
+                "[GpuMetrics] NVML initialized successfully (GPU {})",
+                gpu_index
+            );
         } else {
             println!("[GpuMetrics] NVML not available – GPU metrics will be simulated");
         }
@@ -200,9 +200,15 @@ impl GpuMetricsCollector {
         let power_draw = device.power_usage().ok();
         let power_limit = device.enforced_power_limit().ok();
         let memory_info = device.memory_info().ok();
-        let graphics_clock = device.clock_info(nvml_wrapper::enum_wrappers::device::Clock::Graphics).ok();
-        let sm_clock = device.clock_info(nvml_wrapper::enum_wrappers::device::Clock::SM).ok();
-        let memory_clock = device.clock_info(nvml_wrapper::enum_wrappers::device::Clock::Memory).ok();
+        let graphics_clock = device
+            .clock_info(nvml_wrapper::enum_wrappers::device::Clock::Graphics)
+            .ok();
+        let sm_clock = device
+            .clock_info(nvml_wrapper::enum_wrappers::device::Clock::SM)
+            .ok();
+        let memory_clock = device
+            .clock_info(nvml_wrapper::enum_wrappers::device::Clock::Memory)
+            .ok();
 
         // Check throttle reasons
         let mut throttle_reasons = Vec::new();
@@ -354,13 +360,29 @@ impl GpuMetricsCollector {
 
     /// Serialize all snapshots to JSON
     pub fn to_json(&self) -> serde_json::Value {
-        let max_temp = self.snapshots.iter().filter_map(|s| s.temperature_celsius).max();
+        let max_temp = self
+            .snapshots
+            .iter()
+            .filter_map(|s| s.temperature_celsius)
+            .max();
         let avg_util = {
-            let vals = self.snapshots.iter().filter_map(|s| s.gpu_utilization_pct).collect::<Vec<u32>>();
-            if vals.is_empty() { serde_json::Value::Null }
-            else { serde_json::json!(vals.iter().sum::<u32>() as f64 / vals.len() as f64) }
+            let vals = self
+                .snapshots
+                .iter()
+                .filter_map(|s| s.gpu_utilization_pct)
+                .collect::<Vec<u32>>();
+            if vals.is_empty() {
+                serde_json::Value::Null
+            } else {
+                serde_json::json!(vals.iter().sum::<u32>() as f64 / vals.len() as f64)
+            }
         };
-        let peak_power = self.snapshots.iter().filter_map(|s| s.power_draw_mw).max().map(|p| p as f64 / 1000.0);
+        let peak_power = self
+            .snapshots
+            .iter()
+            .filter_map(|s| s.power_draw_mw)
+            .max()
+            .map(|p| p as f64 / 1000.0);
         let throttle_events = self.snapshots.iter().filter(|s| s.is_throttled()).count();
         let throttling_detected = self.snapshots.iter().any(|s| s.is_throttled());
 
@@ -486,12 +508,36 @@ impl HighResolutionTimer {
 
         println!("[Timer: {}]", self.label);
         println!("  Samples : {}", n);
-        println!("  Min     : {} ns ({:.3} µs)", min_ns, min_ns as f64 / 1_000.0);
-        println!("  Max     : {} ns ({:.3} µs)", max_ns, max_ns as f64 / 1_000.0);
-        println!("  Mean    : {} ns ({:.3} µs)", mean_ns, mean_ns as f64 / 1_000.0);
-        println!("  P50     : {} ns ({:.3} µs)", p50_ns, p50_ns as f64 / 1_000.0);
-        println!("  P95     : {} ns ({:.3} µs)", p95_ns, p95_ns as f64 / 1_000.0);
-        println!("  P99     : {} ns ({:.3} µs)", p99_ns, p99_ns as f64 / 1_000.0);
+        println!(
+            "  Min     : {} ns ({:.3} µs)",
+            min_ns,
+            min_ns as f64 / 1_000.0
+        );
+        println!(
+            "  Max     : {} ns ({:.3} µs)",
+            max_ns,
+            max_ns as f64 / 1_000.0
+        );
+        println!(
+            "  Mean    : {} ns ({:.3} µs)",
+            mean_ns,
+            mean_ns as f64 / 1_000.0
+        );
+        println!(
+            "  P50     : {} ns ({:.3} µs)",
+            p50_ns,
+            p50_ns as f64 / 1_000.0
+        );
+        println!(
+            "  P95     : {} ns ({:.3} µs)",
+            p95_ns,
+            p95_ns as f64 / 1_000.0
+        );
+        println!(
+            "  P99     : {} ns ({:.3} µs)",
+            p99_ns,
+            p99_ns as f64 / 1_000.0
+        );
     }
 
     /// Serialize measurements to JSON
@@ -636,20 +682,51 @@ impl LatencyStats {
 
     /// Print a formatted table
     pub fn print_table(&self, label: &str) {
-        println!("\n=== {} Latency Statistics ({} samples) ===", label, self.samples);
+        println!(
+            "\n=== {} Latency Statistics ({} samples) ===",
+            label, self.samples
+        );
         println!("┌──────────────────────────────────────────┐");
         println!("│  Metric    │   Nanoseconds  │ Microseconds │");
         println!("├──────────────────────────────────────────┤");
-        println!("│  Min       │  {:>12}  │  {:>10.3}  │", self.min_ns, self.min_us);
-        println!("│  Max       │  {:>12}  │  {:>10.3}  │", self.max_ns, self.max_us);
-        println!("│  Mean      │  {:>12}  │  {:>10.3}  │", self.mean_ns, self.mean_us);
-        println!("│  Std Dev   │  {:>12.0}  │  {:>10.3}  │", self.std_dev_ns, self.std_dev_ns / 1_000.0);
+        println!(
+            "│  Min       │  {:>12}  │  {:>10.3}  │",
+            self.min_ns, self.min_us
+        );
+        println!(
+            "│  Max       │  {:>12}  │  {:>10.3}  │",
+            self.max_ns, self.max_us
+        );
+        println!(
+            "│  Mean      │  {:>12}  │  {:>10.3}  │",
+            self.mean_ns, self.mean_us
+        );
+        println!(
+            "│  Std Dev   │  {:>12.0}  │  {:>10.3}  │",
+            self.std_dev_ns,
+            self.std_dev_ns / 1_000.0
+        );
         println!("├──────────────────────────────────────────┤");
-        println!("│  P50       │  {:>12}  │  {:>10.3}  │", self.p50_ns, self.p50_us);
-        println!("│  P90       │  {:>12}  │  {:>10.3}  │", self.p90_ns, self.p90_us);
-        println!("│  P95       │  {:>12}  │  {:>10.3}  │", self.p95_ns, self.p95_us);
-        println!("│  P99       │  {:>12}  │  {:>10.3}  │", self.p99_ns, self.p99_us);
-        println!("│  P99.9     │  {:>12}  │  {:>10.3}  │", self.p999_ns, self.p999_us);
+        println!(
+            "│  P50       │  {:>12}  │  {:>10.3}  │",
+            self.p50_ns, self.p50_us
+        );
+        println!(
+            "│  P90       │  {:>12}  │  {:>10.3}  │",
+            self.p90_ns, self.p90_us
+        );
+        println!(
+            "│  P95       │  {:>12}  │  {:>10.3}  │",
+            self.p95_ns, self.p95_us
+        );
+        println!(
+            "│  P99       │  {:>12}  │  {:>10.3}  │",
+            self.p99_ns, self.p99_us
+        );
+        println!(
+            "│  P99.9     │  {:>12}  │  {:>10.3}  │",
+            self.p999_ns, self.p999_us
+        );
         println!("└──────────────────────────────────────────┘");
     }
 }

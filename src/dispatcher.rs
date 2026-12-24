@@ -10,29 +10,29 @@
 // - Async/await support for non-blocking operations
 
 #[cfg(feature = "cuda")]
-use cust::memory::UnifiedBuffer;
+use crate::cuda_claw::QueueStatus;
 use crate::cuda_claw::{Command, CommandQueueHost, CommandType};
 #[cfg(feature = "cuda")]
-use crate::cuda_claw::QueueStatus;
-#[cfg(feature = "cuda")]
-use std::sync::{Arc, Mutex};
-use std::sync::atomic::{AtomicU64, AtomicU32, Ordering};
-use std::time::{Duration, Instant};
+use cust::memory::UnifiedBuffer;
 #[cfg(feature = "cuda")]
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+#[cfg(feature = "cuda")]
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 // ============================================================
 // DISPATCH CONFIGURATION
 // ============================================================
 
 #[cfg(feature = "cuda")]
-const MAX_QUEUE_DEPTH: usize = 16;  // Maximum pending commands
+const MAX_QUEUE_DEPTH: usize = 16; // Maximum pending commands
 #[cfg(feature = "cuda")]
-const DEFAULT_TIMEOUT_MS: u64 = 1000;  // Default completion timeout
+const DEFAULT_TIMEOUT_MS: u64 = 1000; // Default completion timeout
 #[cfg(feature = "cuda")]
-const BACKOFF_INITIAL_US: u64 = 1;     // Initial backoff for queue full
+const BACKOFF_INITIAL_US: u64 = 1; // Initial backoff for queue full
 #[cfg(feature = "cuda")]
-const BACKOFF_MAX_US: u64 = 100;       // Maximum backoff
+const BACKOFF_MAX_US: u64 = 100; // Maximum backoff
 
 /// Command priority levels for ordered dispatch
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -226,7 +226,10 @@ impl GpuDispatcher {
     /// let result = dispatcher.dispatch_sync(cmd)?;
     /// println!("Latency: {:?}", result.latency);
     /// ```
-    pub fn dispatch_sync(&mut self, cmd: Command) -> Result<DispatchResult, Box<dyn std::error::Error>> {
+    pub fn dispatch_sync(
+        &mut self,
+        cmd: Command,
+    ) -> Result<DispatchResult, Box<dyn std::error::Error>> {
         let submit_time = Instant::now();
         let cmd_id = self.next_id.fetch_add(1, Ordering::SeqCst);
 
@@ -315,9 +318,7 @@ impl GpuDispatcher {
         sorted_commands.sort_by(|a, b| b.1.cmp(&a.1));
 
         // Extract commands in priority order
-        let cmds_only: Vec<Command> = sorted_commands.into_iter()
-            .map(|(cmd, _)| cmd)
-            .collect();
+        let cmds_only: Vec<Command> = sorted_commands.into_iter().map(|(cmd, _)| cmd).collect();
 
         self.dispatch_batch(cmds_only)
     }
@@ -327,7 +328,11 @@ impl GpuDispatcher {
     // ============================================================
 
     /// Submit command to queue with backpressure handling
-    fn submit_to_queue(&mut self, mut cmd: Command, cmd_id: u32) -> Result<(), Box<dyn std::error::Error>> {
+    fn submit_to_queue(
+        &mut self,
+        mut cmd: Command,
+        cmd_id: u32,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         cmd.id = cmd_id;
         cmd.timestamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)?
@@ -348,7 +353,7 @@ impl GpuDispatcher {
             };
 
             if queue_size < crate::cuda_claw::QUEUE_SIZE as u32 - 1 {
-                drop(queue);  // Release lock before writing
+                drop(queue); // Release lock before writing
 
                 // Write command to queue
                 self.write_command_to_queue(cmd)?;
@@ -418,7 +423,8 @@ impl GpuDispatcher {
                 self.signal_gpu()?;
 
                 // Update statistics
-                self.submitted_count.fetch_add(commands.len() as u64, Ordering::SeqCst);
+                self.submitted_count
+                    .fetch_add(commands.len() as u64, Ordering::SeqCst);
 
                 return Ok(());
             }
@@ -468,7 +474,8 @@ impl GpuDispatcher {
 
             // Check if command completed
             if queue.status == QueueStatus::Done as u32 {
-                let idx = ((queue.tail + crate::cuda_claw::QUEUE_SIZE as u32 - 1) % crate::cuda_claw::QUEUE_SIZE as u32) as usize;
+                let idx = ((queue.tail + crate::cuda_claw::QUEUE_SIZE as u32 - 1)
+                    % crate::cuda_claw::QUEUE_SIZE as u32) as usize;
                 let cmd = queue.buffer[idx];
 
                 if cmd.id == cmd_id {
@@ -482,7 +489,8 @@ impl GpuDispatcher {
 
                     // Update statistics
                     self.completed_count.fetch_add(1, Ordering::SeqCst);
-                    self.total_latency.fetch_add(latency.as_micros() as u64, Ordering::SeqCst);
+                    self.total_latency
+                        .fetch_add(latency.as_micros() as u64, Ordering::SeqCst);
 
                     return Ok(DispatchResult {
                         command_id: cmd_id,
@@ -619,14 +627,18 @@ impl AsyncGpuDispatcher {
     }
 
     /// Dispatch command asynchronously
-    pub async fn dispatch_async(&self, cmd: Command) -> Result<DispatchResult, Box<dyn std::error::Error>> {
+    pub async fn dispatch_async(
+        &self,
+        cmd: Command,
+    ) -> Result<DispatchResult, Box<dyn std::error::Error>> {
         let dispatcher = self.inner.clone();
 
         // Spawn blocking task for GPU operation
         tokio::task::spawn_blocking(move || {
             let mut disp = dispatcher.lock().unwrap_or_else(|e| e.into_inner());
             disp.dispatch_sync(cmd)
-        }).await?
+        })
+        .await?
     }
 
     /// Dispatch batch asynchronously
@@ -639,7 +651,8 @@ impl AsyncGpuDispatcher {
         tokio::task::spawn_blocking(move || {
             let mut disp = dispatcher.lock().unwrap_or_else(|e| e.into_inner());
             disp.dispatch_batch(commands)
-        }).await?
+        })
+        .await?
     }
 
     /// Get statistics asynchronously
@@ -649,7 +662,9 @@ impl AsyncGpuDispatcher {
         tokio::task::spawn_blocking(move || {
             let disp = dispatcher.lock().unwrap_or_else(|e| e.into_inner());
             disp.get_stats()
-        }).await.unwrap()
+        })
+        .await
+        .unwrap()
     }
 }
 
@@ -659,13 +674,13 @@ impl AsyncGpuDispatcher {
 
 /// Create a simple add command for testing
 pub fn create_add_command(a: f32, b: f32) -> Command {
-    Command::new(CommandType::Add, 0)
-        .with_data(a, b)
+    Command::new(CommandType::Add, 0).with_data(a, b)
 }
 
 /// Create a batch of add commands
 pub fn create_add_batch(pairs: Vec<(f32, f32)>) -> Vec<Command> {
-    pairs.into_iter()
+    pairs
+        .into_iter()
         .enumerate()
         .map(|(i, (a, b))| Command::new(CommandType::Add, i as u32).with_data(a, b))
         .collect()
@@ -680,7 +695,8 @@ pub fn calculate_batch_stats(results: &[DispatchResult]) -> (f64, f64, f64) {
     let successful = results.iter().filter(|r| r.success).count() as f64;
     let success_rate = (successful / results.len() as f64) * 100.0;
 
-    let latencies: Vec<f64> = results.iter()
+    let latencies: Vec<f64> = results
+        .iter()
         .filter_map(|r| r.latency.map(|l| l.as_micros() as f64))
         .collect();
 
@@ -855,7 +871,10 @@ impl SpinLockDispatcher {
     /// # }
     /// ```
     #[inline]
-    pub fn dispatch_atomic(&self, mut cmd: Command) -> Result<(u32, u64), Box<dyn std::error::Error>> {
+    pub fn dispatch_atomic(
+        &self,
+        mut cmd: Command,
+    ) -> Result<(u32, u64), Box<dyn std::error::Error>> {
         let start = std::time::Instant::now();
 
         // Get unique command ID (atomic fetch-add)
@@ -863,7 +882,8 @@ impl SpinLockDispatcher {
 
         // Get queue slot using atomic fetch-add on head index
         // This is the KEY to lock-free dispatch - no mutex needed!
-        let slot = self.head_atomic.fetch_add(1, Ordering::AcqRel) % crate::cuda_claw::QUEUE_SIZE as u32;
+        let slot =
+            self.head_atomic.fetch_add(1, Ordering::AcqRel) % crate::cuda_claw::QUEUE_SIZE as u32;
 
         // Prepare command with metadata
         cmd.id = cmd_id;
@@ -898,7 +918,10 @@ impl SpinLockDispatcher {
             std::ptr::write_volatile(&mut queue.head, slot + 1);
 
             // Volatile write to status (signals GPU that command is ready)
-            std::ptr::write_volatile(&mut queue.status, crate::cuda_claw::QueueStatus::Ready as u32);
+            std::ptr::write_volatile(
+                &mut queue.status,
+                crate::cuda_claw::QueueStatus::Ready as u32,
+            );
 
             // Memory fence ensures all writes are visible before returning
             std::sync::atomic::fence(Ordering::SeqCst);
@@ -909,7 +932,8 @@ impl SpinLockDispatcher {
 
         // Update statistics (atomic operations)
         self.commands_dispatched.fetch_add(1, Ordering::SeqCst);
-        self.total_dispatch_ns.fetch_add(latency_ns, Ordering::SeqCst);
+        self.total_dispatch_ns
+            .fetch_add(latency_ns, Ordering::SeqCst);
 
         // Update min/max latency
         let mut current_min = self.min_dispatch_ns.load(Ordering::SeqCst);
@@ -1025,7 +1049,10 @@ impl SpinLockDispatcher {
         let stats = self.get_stats();
         println!("=== SpinLockDispatcher Statistics ===");
         println!("  Commands dispatched:  {}", stats.commands_dispatched);
-        println!("  Average dispatch:     {:.2} ns", stats.average_dispatch_ns);
+        println!(
+            "  Average dispatch:     {:.2} ns",
+            stats.average_dispatch_ns
+        );
         println!("  Min dispatch:         {} ns", stats.min_dispatch_ns);
         println!("  Max dispatch:         {} ns", stats.max_dispatch_ns);
         println!("  Total latency:        {} ns", stats.total_latency_ns);
@@ -1105,7 +1132,6 @@ pub struct LockFreeDispatcher {
     next_id: AtomicU32,
 
     // ── Statistics (all Relaxed — not on the critical path) ──
-
     /// Total commands successfully dispatched
     stat_dispatched: AtomicU64,
 
@@ -1143,7 +1169,9 @@ impl LockFreeDispatcher {
     /// # Safety
     /// `queue_ptr` must point to a valid `CommandQueueHost` allocated in CUDA
     /// unified memory and must remain valid for the lifetime of this dispatcher.
-    pub unsafe fn new(queue_ptr: *mut CommandQueueHost) -> Result<Self, Box<dyn std::error::Error>> {
+    pub unsafe fn new(
+        queue_ptr: *mut CommandQueueHost,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
         if queue_ptr.is_null() {
             return Err("Queue pointer cannot be null".into());
         }
@@ -1299,7 +1327,10 @@ impl LockFreeDispatcher {
         let mut cur_min = self.stat_min_ns.load(Ordering::Relaxed);
         while latency_ns < cur_min {
             match self.stat_min_ns.compare_exchange_weak(
-                cur_min, latency_ns, Ordering::Relaxed, Ordering::Relaxed,
+                cur_min,
+                latency_ns,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
             ) {
                 Ok(_) => break,
                 Err(v) => cur_min = v,
@@ -1310,7 +1341,10 @@ impl LockFreeDispatcher {
         let mut cur_max = self.stat_max_ns.load(Ordering::Relaxed);
         while latency_ns > cur_max {
             match self.stat_max_ns.compare_exchange_weak(
-                cur_max, latency_ns, Ordering::Relaxed, Ordering::Relaxed,
+                cur_max,
+                latency_ns,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
             ) {
                 Ok(_) => break,
                 Err(v) => cur_max = v,
@@ -1487,15 +1521,31 @@ impl BenchmarkResult {
     pub fn print(&self) {
         println!("\n=== DISPATCH BENCHMARK RESULTS ===");
         println!("  Commands dispatched:    {}", self.commands_dispatched);
-        println!("  Total time:             {:.2} µs", self.total_time_ns as f64 / 1000.0);
-        println!("  Average latency:        {:.2} ns", self.average_latency_ns);
+        println!(
+            "  Total time:             {:.2} µs",
+            self.total_time_ns as f64 / 1000.0
+        );
+        println!(
+            "  Average latency:        {:.2} ns",
+            self.average_latency_ns
+        );
         println!("  Min latency:            {} ns", self.min_latency_ns);
         println!("  Max latency:            {} ns", self.max_latency_ns);
         println!("  P50 latency:            {} ns", self.p50_latency_ns);
         println!("  P95 latency:            {} ns", self.p95_latency_ns);
         println!("  P99 latency:            {} ns", self.p99_latency_ns);
-        println!("  Throughput:             {:.2} M cmds/sec", self.throughput_cmds_per_sec / 1_000_000.0);
-        println!("  Target latency (< 5µs):  {}", if self.target_met { "✓ MET" } else { "✗ NOT MET" });
+        println!(
+            "  Throughput:             {:.2} M cmds/sec",
+            self.throughput_cmds_per_sec / 1_000_000.0
+        );
+        println!(
+            "  Target latency (< 5µs):  {}",
+            if self.target_met {
+                "✓ MET"
+            } else {
+                "✗ NOT MET"
+            }
+        );
         println!("===================================\n");
     }
 
@@ -1560,7 +1610,10 @@ impl SpinLockDispatcher {
         // ============================================================
         // PHASE 1: WARMUP (not measured)
         // ============================================================
-        println!("Phase 1: Warmup ({} iterations)...", config.warmup_iterations);
+        println!(
+            "Phase 1: Warmup ({} iterations)...",
+            config.warmup_iterations
+        );
 
         for i in 0..config.warmup_iterations {
             let cmd = Command::new(config.command_type, i as u32);
@@ -1572,7 +1625,10 @@ impl SpinLockDispatcher {
                 let _ = std::io::Write::flush(&mut std::io::stdout());
             }
         }
-        println!("\r  Warmup complete: {}/{}", config.warmup_iterations, config.warmup_iterations);
+        println!(
+            "\r  Warmup complete: {}/{}",
+            config.warmup_iterations, config.warmup_iterations
+        );
 
         // Reset statistics after warmup
         self.reset_stats();
@@ -1580,7 +1636,10 @@ impl SpinLockDispatcher {
         // ============================================================
         // PHASE 2: MEASUREMENT
         // ============================================================
-        println!("\nPhase 2: Measurement ({} commands)...", config.num_commands);
+        println!(
+            "\nPhase 2: Measurement ({} commands)...",
+            config.num_commands
+        );
 
         let start_time = std::time::Instant::now();
         let mut latencies = if config.detailed_stats {
@@ -1603,7 +1662,10 @@ impl SpinLockDispatcher {
                 let _ = std::io::Write::flush(&mut std::io::stdout());
             }
         }
-        println!("\r  Measurement complete: {}/{}", config.num_commands, config.num_commands);
+        println!(
+            "\r  Measurement complete: {}/{}",
+            config.num_commands, config.num_commands
+        );
 
         let total_time_ns = start_time.elapsed().as_nanos() as u64;
 
