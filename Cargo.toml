@@ -1,10 +1,49 @@
 [package]
-description = "cudaclaw - SuperInstance ecosystem crate"
+description = "Persistent GPU command dispatch over a lock-free queue in unified memory"
 repository = "https://github.com/SuperInstance/cudaclaw"
 name = "cudaclaw"
-version = "0.1.0"
-license = "MIT OR Apache-2.0"
+version = "0.2.0"
+license = "MIT"
 edition = "2021"
+readme = "README.md"
+keywords = ["gpu", "dispatch", "lock-free", "unified-memory", "agents"]
+categories = ["algorithms", "concurrency", "graphics", "hardware-support", "science::robotics"]
+exclude = [
+    ".agents/*",
+    ".github/*",
+    ".gcconfig",
+    "memory/*",
+    "agent.py",
+    "__main__.py",
+    "cudaclaw/*",
+    "examples/*",
+    "pyproject.toml",
+    "tests/test_python_package.py",
+    "AGENT.md",
+    "AGENTS.md",
+    "ALIGNMENT_AND_LONGRUNNING_GUIDE.md",
+    "ALIGNMENT_FIX_REPORT.md",
+    "ALIGNMENT_IMPLEMENTATION_SUMMARY.md",
+    "ARCHITECTURE.md",
+    "BINARY_INTERFACE_SPECIFICATION.md",
+    "CHARTER.md",
+    "COMPLETE_INTEGRATION_GUIDE.md",
+    "DEV_NOTES.md",
+    "DOCKSIDE-EXAM.md",
+    "GPU_DISPATCHER_GUIDE.md",
+    "GPU_DISPATCHER_SUMMARY.md",
+    "LOCK_FREE_QUEUE_SUMMARY.md",
+    "MEMORY_LAYOUT_AUDIT.md",
+    "PERSISTENT_KERNEL_REFACTOR_SUMMARY.md",
+    "PERSISTENT_WORKER_GUIDE.md",
+    "PERSISTENT_WORKER_SUMMARY.md",
+    "Refactoring Insights-CrdtState_memory_management_issue.md",
+    "SMARTCRDT_INTEGRATION_SUMMARY.md",
+    "UNIFIED_MEMORY_BRIDGE.md",
+    "VOLATILE_DISPATCHER_SUMMARY.md",
+    "build_and_run.bat",
+    "compile_cuda.bat",
+]
 
 [dependencies]
 # CUDA Rust bindings for GPU programming (optional — requires CUDA toolkit)
