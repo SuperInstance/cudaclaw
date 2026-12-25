@@ -2,6 +2,31 @@
 
 **CudaClaw** is a Rust + CUDA library implementing a GPU-resident persistent worker kernel for agent command dispatch — featuring lock-free command queues in unified memory and warp-level parallelism for the SuperInstance agent fleet.
 
+## Install
+
+```sh
+cargo add cudaclaw
+```
+
+or in Cargo.toml:
+
+```toml
+[dependencies]
+cudaclaw = "0.2.2"
+```
+
+Latest release: **0.2.2** — [docs.rs](https://docs.rs/cudaclaw) · [source](https://github.com/SuperInstance/cudaclaw) · [CHANGELOG](CHANGELOG.md)
+
+## Version history
+
+| Version | Released | What changed |
+|---|---|---|
+| 0.2.2 | 2026-12-25 | Released 2026-12-25. |
+| 0.2.1 | 2026-12-25 | The library code is formatted with `cargo fmt`. That is the only change to `src/`, and it is formatting only - the diff is empty when whites |
+| 0.2.0 | 2026-12-24 | Released 2026-12-24. |
+| 0.1.0 | 2026-04-25 | Released 2026-04-25. |
+
+
 ## Why It Matters
 
 GPU computing for AI agents has traditionally focused on neural network inference (cuDNN, TensorRT). CudaClaw takes a fundamentally different approach: it runs the *agent dispatch loop itself* on the GPU, treating the GPU as a general-purpose parallel agent processor. A persistent CUDA kernel stays resident on the GPU, polling a lock-free command queue in unified memory. This eliminates the kernel-launch overhead (typically 5–20 μs per launch) that dominates latency in traditional host-driven GPU workflows. The design targets sub-microsecond dispatch, with warp-level parallelism servicing 32 agents simultaneously per warp scheduler, and a 10–100× throughput improvement over CPU-based dispatch for fleet-scale simulations of thousands of agents. Those figures are **design targets, not measurements** — see [Performance](#performance) for what this repository actually measures.
