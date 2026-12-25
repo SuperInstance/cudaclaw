@@ -2,7 +2,7 @@
 description = "Persistent GPU command dispatch over a lock-free queue in unified memory"
 repository = "https://github.com/SuperInstance/cudaclaw"
 name = "cudaclaw"
-version = "0.2.0"
+version = "0.2.1"
 license = "MIT"
 edition = "2021"
 readme = "README.md"
