@@ -21,10 +21,11 @@ Latest release: **0.2.2** — [docs.rs](https://docs.rs/cudaclaw) · [source](ht
 
 | Version | Released | What changed |
 |---|---|---|
-| 0.2.2 | 2026-12-25 | Released 2026-12-25. |
+| 0.2.2 | 2026-12-25 | README: install instructions, the latest version, and a version history. |
 | 0.2.1 | 2026-12-25 | The library code is formatted with `cargo fmt`. That is the only change to `src/`, and it is formatting only - the diff is empty when whites |
 | 0.2.0 | 2026-12-24 | Released 2026-12-24. |
 | 0.1.0 | 2026-04-25 | Released 2026-04-25. |
+
 
 
 ## Why It Matters
